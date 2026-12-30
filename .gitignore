@@ -1,0 +1,32 @@
+# Build output
+bin/
+obj/
+artifacts/
+*.nupkg
+*.snupkg
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+
+# Test results
+TestResults/
+coverage/
+*.coverage
+*.coveragexml
+
+# Downloaded third-party tools (run scripts/fetch-7zip.ps1)
+third_party/7zip/*.exe
+third_party/7zip/*.sfx
+third_party/7zip/*.7z
+third_party/7zip/License.txt
+
+# Local driver packages / scratch output
+*.iso
+*.7z
+*.part
+local/

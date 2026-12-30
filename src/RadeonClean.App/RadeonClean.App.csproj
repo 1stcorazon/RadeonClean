@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>RadeonClean</AssemblyName>
+    <RootNamespace>RadeonClean.App</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>RadeonClean</Product>
+    <Description>Slim AMD Radeon driver packages in a natural, NVCleanstall-style flow.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RadeonClean.Core\RadeonClean.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Layout manifests shipped next to the app (manifests/*.json at repo root). -->
+  <ItemGroup>
+    <Content Include="..\..\manifests\*.json" Link="manifests\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Unmodified 7-Zip tools fetched by scripts/fetch-7zip.ps1 (ignored by git). -->
+  <ItemGroup>
+    <None Include="..\..\third_party\7zip\7zr.exe;..\..\third_party\7zip\7zSD.sfx"
+          Link="third_party\7zip\%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          Condition="Exists('..\..\third_party\7zip\7zr.exe')" />
+  </ItemGroup>
+
+</Project>

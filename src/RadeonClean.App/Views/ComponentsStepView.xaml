@@ -1,0 +1,66 @@
+<UserControl x:Class="RadeonClean.App.Views.ComponentsStepView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignHeight="560" d:DesignWidth="900">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Style="{StaticResource SectionTitle}" Text="Pick components to keep" />
+            <TextBlock Style="{StaticResource SubtitleText}"
+                       Text="Unticked components are removed from the staged package before it is repacked. Required components stay on, and files that are not mapped to a component are never touched." />
+            <Border Style="{StaticResource Card}" Padding="12,9" Margin="0,12,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Layout: " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" />
+                    <TextBlock Text="{Binding LayoutName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="   ·   Package: " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" />
+                    <TextBlock Text="{Binding TotalSummary}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="14,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox Grid.Column="0" IsChecked="{Binding IsIncluded, Mode=TwoWay}" IsEnabled="{Binding CanToggle}"
+                                          VerticalAlignment="Center" Margin="0,0,12,0" />
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Visibility="{Binding IsRequired, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="Required" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </Border>
+                                        <Border Style="{StaticResource Badge}" Margin="6,0,0,0">
+                                            <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,4,0,0"
+                                               Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}" />
+                                    <TextBlock Text="{Binding DependencyNote}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" Margin="0,4,0,0"
+                                               Visibility="{Binding HasDependencyNote, Converter={StaticResource BoolToVisibility}}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Top" Margin="12,2,0,0" />
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock Grid.Row="2" Text="{Binding UnmatchedSummary}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap" />
+    </Grid>
+</UserControl>

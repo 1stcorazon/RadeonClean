@@ -1,0 +1,75 @@
+namespace RadeonClean.Core.Models;
+
+/// <summary>
+/// Data-driven description of one extracted AMD driver package layout: which components
+/// can be removed and which tweaks are offered. Stored as JSON under <c>manifests/</c>.
+/// </summary>
+public sealed record ComponentManifest
+{
+    public const string CurrentSchemaVersion = "1";
+
+    public string SchemaVersion { get; init; } = CurrentSchemaVersion;
+
+    /// <summary>Stable layout id, e.g. <c>adrenalin-2026</c>.</summary>
+    public string Layout { get; init; } = "";
+
+    public string Description { get; init; } = "";
+
+    /// <summary>
+    /// Optional glob patterns that must match at least one file for this layout to apply.
+    /// Empty means the layout is always considered applicable.
+    /// </summary>
+    public IReadOnlyList<string> DetectAny { get; init; } = [];
+
+    public IReadOnlyList<ComponentDefinition> Components { get; init; } = [];
+
+    public IReadOnlyList<TweakDefinition> Tweaks { get; init; } = [];
+}
+
+/// <summary>A group of files/folders that the user may remove from the package.</summary>
+public sealed record ComponentDefinition
+{
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string Category { get; init; } = "Other";
+
+    /// <summary>Required components cannot be excluded and are kept in every build.</summary>
+    public bool Required { get; init; }
+
+    /// <summary>Initial checkbox state when the user has not changed anything.</summary>
+    public bool DefaultIncluded { get; init; } = true;
+
+    /// <summary>Ids of components that must also be included whenever this one is included.</summary>
+    public IReadOnlyList<string> DependsOn { get; init; } = [];
+
+    /// <summary>
+    /// Globs relative to the package root. A directory path also matches everything beneath it.
+    /// The first component in manifest order that matches a file owns that file.
+    /// </summary>
+    public IReadOnlyList<string> Paths { get; init; } = [];
+}
+
+public enum TweakActionKind
+{
+    /// <summary>Offered in the UI / recorded in the build plan, not applied automatically yet.</summary>
+    NotImplemented,
+    RegistryValue,
+    ServiceDisable,
+    ScheduledTaskDisable,
+    FileWrite,
+}
+
+/// <summary>An optional post-install customization offered for a package layout.</summary>
+public sealed record TweakDefinition
+{
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string Group { get; init; } = "General";
+    public bool Recommended { get; init; }
+    public bool DefaultEnabled { get; init; }
+    public bool RequiresAdmin { get; init; } = true;
+    public TweakActionKind Action { get; init; } = TweakActionKind.NotImplemented;
+    public IReadOnlyDictionary<string, string> Parameters { get; init; } = new Dictionary<string, string>();
+}

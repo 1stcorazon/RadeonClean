@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "1",
+  "layout": "example-synthetic",
+  "description": "Synthetic example layout used to try the pipeline. It only matches trees under 'Example/' and never matches a real AMD driver package.",
+  "detectAny": ["Example/Packages/Drivers/Display/**"],
+  "components": [
+    {
+      "id": "display-driver",
+      "title": "Display Driver",
+      "description": "Core Radeon display driver files. Required for the GPU to function.",
+      "category": "Drivers",
+      "required": true,
+      "paths": ["Example/Packages/Drivers/Display"]
+    },
+    {
+      "id": "hd-audio",
+      "title": "HD Audio Driver",
+      "description": "HDMI / DisplayPort audio driver.",
+      "category": "Drivers",
+      "paths": ["Example/Packages/Drivers/Audio"]
+    },
+    {
+      "id": "amd-software",
+      "title": "AMD Software (Adrenalin UI)",
+      "description": "The Radeon control center app and its background services.",
+      "category": "Apps",
+      "paths": ["Example/Packages/Apps/AMD Software"]
+    },
+    {
+      "id": "telemetry",
+      "title": "Telemetry & User Experience Program",
+      "description": "Usage data collection components.",
+      "category": "Privacy",
+      "paths": ["Example/Packages/Apps/Telemetry"]
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "disable-telemetry",
+      "title": "Disable telemetry and the User Experience Program",
+      "description": "Turns off usage data collection after the driver is installed.",
+      "group": "Privacy",
+      "recommended": true,
+      "defaultEnabled": false
+    },
+    {
+      "id": "disable-crash-defender",
+      "title": "Disable Crash Defender notifications",
+      "description": "Stops the optional crash reporter from running in the background.",
+      "group": "Services",
+      "defaultEnabled": false
+    }
+  ]
+}

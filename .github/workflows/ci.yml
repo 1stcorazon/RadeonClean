@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Fetch 7-Zip tools (7zr.exe + 7zSD.sfx)
+        shell: pwsh
+        run: ./scripts/fetch-7zip.ps1
+
+      - name: Restore
+        run: dotnet restore RadeonClean.sln
+
+      - name: Build
+        run: dotnet build RadeonClean.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test tests/RadeonClean.Core.Tests/RadeonClean.Core.Tests.csproj -c Release --no-build --logger "console;verbosity=normal"
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Fetch 7-Zip tools (7zr.exe + 7zSD.sfx)
+        shell: pwsh
+        run: ./scripts/fetch-7zip.ps1
+
+      - name: Publish self-contained single-file app
+        run: dotnet publish src/RadeonClean.App/RadeonClean.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o artifacts/publish
+
+      - name: Remove debug symbols from package
+        shell: pwsh
+        run: Get-ChildItem artifacts/publish -Filter *.pdb -Recurse | Remove-Item -Force
+
+      - name: Zip release folder
+        shell: pwsh
+        run: Compress-Archive -Path artifacts/publish -DestinationPath artifacts/RadeonClean-win-x64.zip
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/RadeonClean-win-x64.zip
+          generate_release_notes: true
