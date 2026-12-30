@@ -12,20 +12,30 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
 
 ## Supported drivers and GPUs
 
-| | |
-|---|---|
-| **GPU series** | AMD Radeon **RX 5000, RX 6000, RX 7000 and RX 9000 series** (desktop), plus Radeon integrated graphics on Ryzen processors that use AMD's unified Adrenalin package |
-| **Verified drivers** | AMD Software: Adrenalin Edition **26.11.2** and **26.12.1** (WHQL, combined-installer layout) |
-| **Minimum verified version** | **Adrenalin 26.11.2** (November 2026); newer 26.x releases using the same layout are expected to work |
-| **Listed in the app** | The 30 newest releases published on AMD's driver pages (currently 25.3.1 through 26.12.1, December 2026). Entries older than 26.11.2 are listed by AMD but untested with this manifest |
-| **Not supported** | Legacy branches (Radeon RX 500 / Polaris / Vega / older), AMD Software: Pro Edition, OEM-customized laptop packages, NVIDIA and Intel GPUs |
-| **Safety net** | The package layout is checked before building; a driver that does not match stops with "No manifest matched this package layout" instead of producing a broken installer |
+Tested against **12 real AMD driver packages** (Adrenalin 24.12.1 through 26.12.1), spanning the app's current 30-release list (25.3.1 through 26.12.1) and the RX 5000 / RX 6000 support boundary.
 
-Notes:
+| Driver versions tested | Radeon GPUs listed by AMD's package | RadeonClean status |
+|---|---|---|
+| **26.11.2, 26.12.1** | **RX 7000 and RX 9000 series**, plus Radeon integrated graphics on Ryzen | Layout verified. **26.12.1 installed on an RX 7700 XT**; 26.11.2 verified by the automated real-package test |
+| **25.10.2, 25.12.1, 26.1.1, 26.2.2, 26.3.1, 26.5.1** | **RX 7000 and RX 9000 series**, plus Radeon integrated graphics | Layout verified. **AMD dropped RX 5000 and RX 6000 starting with 25.10.2** |
+| **25.3.1, 25.8.1, 25.9.2** | **RX 5000, RX 6000, RX 7000 and RX 9000 series** | Layout verified. **25.9.1 (WHQL) and 25.9.2 (Optional) are the last listed drivers that still include RX 5000 and RX 6000** |
+| **24.12.1** (below the app's 30-release list) | RX 5000, RX 6000 and RX 7000 | Layout verified; RX 9000 did not exist yet |
+| RX 500 / Polaris / Vega / older, Pro Edition, OEM laptop packages | Not in this unified package | Not supported |
 
-- **26.12.1** was installed on a Radeon **RX 7700 XT** using RadeonClean. **26.11.2** was validated against the real extracted package with the automated layout test (components, presets, tweak task XMLs and vendor manifest patching).
-- RadeonClean only trims the installer. Whether a GPU model works is decided by AMD's driver package: if AMD's unified Adrenalin package supports the card, RadeonClean can slim that package. The catalog reads AMD's RX 7600 evergreen pages because AMD ships one combined package for modern Radeon GPUs.
-- GPU-specific catalog pages for legacy cards and Pro Edition packages are on the roadmap. Unmatched local packages can be tried with Browse for drivers on my PC and are rejected safely if their layout differs.
+### Which driver for which GPU
+
+- **Radeon RX 7000 or RX 9000:** any listed Adrenalin release works. **Best driver for my hardware** picks the newest recommended WHQL release (currently 26.12.1).
+- **Radeon RX 5000 or RX 6000:** choose **Adrenalin 25.9.1 (WHQL)** or **25.9.2 (Optional)**, or anything older. Adrenalin 25.10.2 and newer no longer contain these GPUs. When RadeonClean detects an RX 5000 / RX 6000 card, **Best driver for my hardware** automatically picks the newest WHQL release that still supports it (currently 25.9.1), and selecting a newer version in the catalog shows a warning.
+- **Radeon integrated graphics on Ryzen:** included in the 26.x packages as well. Laptop users should review the NPU and Camera/ISP switches (Recommended removes them).
+- **Anything else:** legacy branches, Pro Edition packages and OEM-customized laptop packages are not covered. A local package can still be tried with Browse for drivers on my PC; if its layout does not match, the app stops with "No manifest matched this package layout" instead of producing a broken installer.
+
+### How this was verified
+
+- **Layout verification (12 packages):** for each tested package, the manifest detects the layout, maps every component folder (missing optional folders simply show "not found"), the Recommended plan succeeds with zero issues, all four tweak task XMLs exist, and patching copies of the real `InstallManifest.json` and `InstallLegacy.json` produces valid JSON with only the excluded package entries removed.
+- **GPU series verification:** the display INF of each package was parsed for RX 5000 / RX 6000 / RX 7000 / RX 9000 model strings and PCI device IDs (for example Navi 10 `731F`, Navi 21 `73BF`, Navi 48 `7550`). RX 5000 and RX 6000 device IDs are present through 25.9.2 and absent from 25.10.2 onward; RX 7000 and RX 9000 device IDs are present in 26.12.1.
+- **Actual installation:** verified with **Adrenalin 26.12.1 on a Radeon RX 7700 XT**. The other versions were validated at the package and layout level, not installed on every GPU model.
+- **Older packages:** 24.12.1 through 25.9.2 contain a few extra files the manifest does not map (RadeonLED, USBCPDFW, AMDDIME, I2STDM audio). They are always kept and never slimmed. Some optional switches show "not found in this package" when that version lacks the component (for example HD Audio Controller Extension or the Visual C++ runtime in several 25.x packages).
+- The catalog reads AMD's RX 7600 evergreen pages because AMD ships one combined package for modern Radeon GPUs; GPU-specific pages for legacy cards and Pro Edition are on the roadmap.
 
 **Working today**
 
@@ -36,7 +46,7 @@ Notes:
 - **Icons:** every component and tweak card has a Fluent UI System Icon on the left (Windows 11 style), and the Driver step uses icons for the detected GPU, the three driver sources, the best-match panel, the refresh and browse buttons and the info line. The manifest picks component/tweak icons with `"icon": "shield"` style names; unknown names fall back to a neutral cube.
 - **GPU detection:** lists display adapters from the Windows display class registry key and flags AMD adapters (PCI vendor `1002`).
 - **Three driver sources (NVCleanstall-style):**
-  - **Best driver for my hardware:** automatically downloads the recommended Adrenalin package from amd.com, verifies it, and unpacks it with 7-Zip.
+  - **Best driver for my hardware:** automatically picks the best Adrenalin package for the detected GPU (newest WHQL; for RX 5000 / RX 6000 cards the newest WHQL release that still supports them), downloads it from amd.com, verifies it, and unpacks it with 7-Zip.
   - **Choose a driver version:** live list of current and previous AMD Adrenalin releases scraped from AMD's product pages (WHQL / Optional badges, release date, size, newest first).
   - **Browse for drivers on my PC:** pick an already-extracted package folder, or an installer `.exe` from disk.
 - **Download and extraction progress + cache:** a progress bar in the footer sits right under the download status text, which shows percentage, downloaded size, total size and the live download speed (for example `Downloading Adrenalin 26.12.1 WHQL… 36% (356.22 MB of 983.06 MB, 24.5 MB/s)`), and also shows 7-Zip unpack progress.
@@ -46,7 +56,7 @@ Notes:
   - **Wrong or changed file:** if an existing file is much smaller or larger than the size listed by AMD (for example AMD replaced the file behind the same name), it is downloaded again; a non-executable result is rejected.
   - **Already extracted:** unpacked packages are cached by installer name and byte length in `cache\extract` and reused without unpacking again (the status shows "Using the cached driver package"). A different driver version gets its own download and extract folder, which the end-of-flow cleanup can remove.
 - **Manifest-driven inspection:** `manifests/*.json` describe each package layout: required/optional components, path globs, dependencies, tweaks. Unmatched files are always kept.
-- **Real Adrenalin manifest (`adrenalin-2026`):** maps the combined installer layout, verified with Adrenalin 26.11.2 and 26.12.1 (see [Supported drivers and GPUs](#supported-drivers-and-gpus)). Installer framework and display driver are required; audio parts, NPU (Ryzen AI), camera/ISP, USB-C, AMD Settings (branding), Visual C++ redistributable, Ryzen Master SDK and the User Experience Program are optional. Every component shows its original package/folder name in parentheses next to the friendly title.
+- **Real Adrenalin manifest (`adrenalin-2026`):** maps the combined installer layout, verified against 12 releases from Adrenalin 24.12.1 through 26.12.1 and installed with 26.12.1 on an RX 7700 XT (see [Supported drivers and GPUs](#supported-drivers-and-gpus)). Installer framework and display driver are required; audio parts, NPU (Ryzen AI), camera/ISP, USB-C, AMD Settings (branding), Visual C++ redistributable, Ryzen Master SDK and the User Experience Program are optional. Every component shows its original package/folder name in parentheses next to the friendly title.
 - **Display driver components (like RadeonSoftwareSlimmer):** inside the display driver folder, **AMD Crash Defender**, **AMD Noise Suppression**, **HD Audio Controller Extension** and **AMD Controller Emulation (AMD Link)** are separate switches, on by default. Turning one off removes that sub-package from the staged display driver; Crash Defender also notes that Windows can still register its service after setup.
 - **Simplified components page:** one-line descriptions, no category badges and no repeated helper text; the only extra hint appears when a group switch is keeping a part off. Disabling a part shows one short message ("Audio Drivers is off, so this part is off too.").
 - **Audio group with master switch:** **Audio Drivers** is a master switch. While it is on, **HDMI / DisplayPort Audio** and **Audio CoProcessor, SoundWire & Streaming** are on by default and can each be turned off (for example when you never use monitor audio). Turning Audio Drivers off forces both off, disables their switches and greys them out until Audio Drivers is turned on again.
@@ -60,7 +70,7 @@ Notes:
 - **Plan validation:** required components can't be removed, missing dependencies are reported, unknown ids rejected.
 - **Staging + repacking:** copies only kept files, applies manifest filters and tweaks to the staged copy, creates a `.7z` with `7zr.exe` and wraps it with the `7zSD.sfx` installer module into a single setup `.exe`, with SHA-256 of the output.
 - **Resumable downloader** (`DriverDownloader`): HTTP Range resume, progress, SHA-256 verification, skip-if-already-verified.
-- **94 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, AMD page parser tests, download reuse, portable cache location and cache cleanup tests, an opt-in real-package layout test via `RADEONCLEAN_PACKAGE_DIR`, and an opt-in saved-page parser test via `RADEONCLEAN_AMD_PAGES_DIR`).
+- **111 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, AMD page parser tests, RX 5000 / RX 6000 driver-version selection tests, download reuse, portable cache location and cache cleanup tests, an opt-in real-package layout test via `RADEONCLEAN_PACKAGE_DIR`, and an opt-in saved-page parser test via `RADEONCLEAN_AMD_PAGES_DIR`).
 
 **Next milestones**
 
@@ -110,7 +120,7 @@ RadeonClean/
 │  │  ├─ Staging/                  PackageStager (copy kept files), ManifestPatcher (strip vendor manifest entries), TweakApplier (task XML tweaks)
 │  │  ├─ Packaging/                SevenZipRunner, ProcessRunner, SfxConfig, SfxPackageWriter, InstallerBuilder
 │  │  ├─ Download/                 DriverDownloader (resume + SHA-256), DownloadCache (reuse existing installers)
-│  │  ├─ Catalog/                  IDriverCatalog, JsonDriverCatalog, AmdDriverCatalog + AmdDriverPageParser
+│  │  ├─ Catalog/                  IDriverCatalog, JsonDriverCatalog, AmdDriverCatalog + AmdDriverPageParser, DriverCompatibility (RX 5000 / RX 6000 cap at 25.9.2)
 │  │  ├─ Platform/                 IGpuDetector + WindowsGpuDetector (registry)
 │  │  └─ Util/                     Hashing, CacheCleanup (downloads / extract / stage cleanup), CacheLocations (portable cache next to exe, fallback to %LOCALAPPDATA%)
 │  └─ RadeonClean.App/             net10.0-windows WPF app (CommunityToolkit.Mvvm)

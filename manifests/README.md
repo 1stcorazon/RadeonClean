@@ -6,10 +6,11 @@ removed and which tweaks are offered. The app scans every `*.json` in this folde
 next to `RadeonClean.exe` as `manifests\`), inspects the selected package folder against each
 manifest's `detectAny` patterns, and uses the first one that matches.
 
-> **Status:** the repository ships `adrenalin-2026.json` (tested with Adrenalin 26.11.2 and
-> 26.12.1 on the unified Radeon RX 5000 to RX 9000 package) and `example-layout.json`, a
-> synthetic layout that never matches real driver packages. See the main README section
-> "Supported drivers and GPUs" for the current compatibility list.
+> **Status:** the repository ships `adrenalin-2026.json` (layout-verified against 12 real
+> packages from Adrenalin 24.12.1 through 26.12.1, installed with 26.12.1 on a Radeon RX 7700 XT)
+> and `example-layout.json`, a synthetic layout that never matches real driver packages.
+> Adrenalin 25.10.2 and newer only list RX 7000 / RX 9000 GPUs; RX 5000 / RX 6000 support ends
+> with 25.9.2. See the main README section "Supported drivers and GPUs" for the full table.
 > To verify a manifest against a local extracted package, point `RADEONCLEAN_PACKAGE_DIR`
 > at it and run the tests:
 > `RADEONCLEAN_PACKAGE_DIR=C:\path\to\extracted\package dotnet test tests/RadeonClean.Core.Tests`.

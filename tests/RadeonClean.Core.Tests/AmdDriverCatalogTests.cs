@@ -218,5 +218,22 @@ public class AmdDriverCatalogTests
             Assert.Contains("-win11-", r.DownloadUri!.ToString(), StringComparison.OrdinalIgnoreCase);
         });
         Assert.Contains(currentReleases, r => r.Channel == DriverChannel.Whql && r.SizeBytes > 0 && r.ReleaseDate is not null);
+
+        // Real catalog shape: the newest 30 releases span 25.3.1 through 26.12.1, and the
+        // best-driver pick is capped at 25.9.1 (newest WHQL) for RX 5000 / RX 6000 cards.
+        var releases = currentReleases.Concat(previousReleases)
+            .GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .OrderByDescending(r => r.ReleaseDate ?? DateOnly.MinValue)
+            .ThenByDescending(r => DriverCompatibility.TryParseVersion(r.Version, out var parsed) ? parsed : new Version(0, 0))
+            .Take(30)
+            .ToArray();
+        Assert.Equal(30, releases.Length);
+        Assert.Equal("26.12.1", releases[0].Version);
+        Assert.Equal("25.3.1", releases[^1].Version);
+        Assert.Equal("26.12.1", DriverCompatibility.PickBestRelease(releases, [new GpuDevice { Name = "AMD Radeon RX 7700 XT" }])!.Version);
+        Assert.Equal("25.9.1", DriverCompatibility.PickBestRelease(releases, [new GpuDevice { Name = "AMD Radeon RX 6600" }])!.Version);
+        Assert.Equal("25.9.1", DriverCompatibility.PickBestRelease(releases, [new GpuDevice { Name = "AMD Radeon RX 5700 XT" }])!.Version);
+        Assert.Contains(releases, r => r.Version == "25.9.2" && r.Channel == DriverChannel.Optional);
     }
 }

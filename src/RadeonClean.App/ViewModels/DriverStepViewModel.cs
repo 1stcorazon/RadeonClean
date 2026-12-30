@@ -70,6 +70,16 @@ public sealed partial class DriverStepViewModel : ObservableObject
         ? $"{AmdGpuCount} AMD display adapter(s) detected. The best-driver option picks the recommended package for your hardware."
         : "No AMD display adapter detected. The best-driver option still picks the current AMD package for this Windows version.";
 
+    // ---- RX 5000 / RX 6000 support policy (from AMD display INF files) ----
+
+    public bool IsRx5000Or6000Gpu => Gpus.Any(gpu => DriverCompatibility.IsRx5000Or6000(gpu.Name));
+
+    public bool HasLegacyGpuNote => IsRx5000Or6000Gpu;
+
+    public string LegacyGpuNote => IsRx5000Or6000Gpu
+        ? "RX 5000 / RX 6000 cards are supported up to Adrenalin 25.9.2. Newer drivers (25.10.2 and later) no longer include them, so the best-driver option picks the newest WHQL release that still does."
+        : string.Empty;
+
     // ---- source modes ----
 
     [ObservableProperty]
@@ -149,9 +159,25 @@ public sealed partial class DriverStepViewModel : ObservableObject
 
     public string BestReleaseMeta => BestRelease is null
         ? string.Empty
-        : BestRelease.Recommended
-            ? $"Recommended for your hardware  ·  {BestRelease.MetaText}"
-            : BestRelease.MetaText;
+        : IsRx5000Or6000Gpu && DriverCompatibility.SupportsRx5000And6000(BestRelease.Release.Version)
+            ? $"Newest WHQL release with RX 5000 / RX 6000 support  ·  {BestRelease.MetaText}"
+            : BestRelease.Recommended
+                ? $"Recommended for your hardware  ·  {BestRelease.MetaText}"
+                : BestRelease.MetaText;
+
+    /// <summary>Warns when an RX 5000 / RX 6000 card is paired with a release newer than 25.9.2.</summary>
+    public string CatalogCompatibilityWarning => IsRx5000Or6000Gpu && SelectedRelease is not null
+        && !DriverCompatibility.SupportsRx5000And6000(SelectedRelease.Release.Version)
+            ? $"Your detected GPU is a Radeon RX 5000 / RX 6000 card, which Adrenalin {SelectedRelease.Release.Version} no longer includes. Choose Adrenalin 25.9.1 (WHQL) or 25.9.2, or older, for these cards."
+            : string.Empty;
+
+    public bool HasCatalogCompatibilityWarning => !string.IsNullOrEmpty(CatalogCompatibilityWarning);
+
+    partial void OnSelectedReleaseChanged(DriverReleaseItemViewModel? value)
+    {
+        OnPropertyChanged(nameof(CatalogCompatibilityWarning));
+        OnPropertyChanged(nameof(HasCatalogCompatibilityWarning));
+    }
 
     public bool CanProceed => Kind switch
     {
@@ -180,10 +206,12 @@ public sealed partial class DriverStepViewModel : ObservableObject
                 Releases.Add(new DriverReleaseItemViewModel(release));
             }
 
-            SelectedRelease = Releases.FirstOrDefault(r => r.Recommended && r.Release.Channel == DriverChannel.Whql)
-                ?? Releases.FirstOrDefault(r => r.Release.Channel == DriverChannel.Whql)
-                ?? Releases.FirstOrDefault();
-            BestRelease = Releases.FirstOrDefault(r => r.Recommended && r.Release.Channel == DriverChannel.Whql)
+            // RX 5000 / RX 6000 GPUs only get drivers up to 25.9.2; newer 25.10.2+ packages no
+            // longer include them, so the best-driver pick is capped for those cards.
+            var best = DriverCompatibility.PickBestRelease(releases, Gpus);
+            BestRelease = best is null ? null : Releases.FirstOrDefault(r => r.Release.Id == best.Id);
+            SelectedRelease = BestRelease
+                ?? Releases.FirstOrDefault(r => r.Recommended && r.Release.Channel == DriverChannel.Whql)
                 ?? Releases.FirstOrDefault(r => r.Release.Channel == DriverChannel.Whql)
                 ?? Releases.FirstOrDefault();
             CatalogStatus = Releases.Count == 0
