@@ -99,7 +99,9 @@ public sealed class InstallerBuilder(SevenZipRunner sevenZip)
                 inspection.RootPath, plan, stageDirectory, progress, cancellationToken).ConfigureAwait(false);
 
             progress?.Report(new BuildProgress(BuildStage.Archiving, 0, "Creating 7z archive"));
-            var archiveProgress = new Progress<double>(p =>
+            // Forward synchronously so progress events keep their order even when the caller has a
+            // SynchronizationContext (Progress<T> would post them asynchronously and reorder them).
+            var archiveProgress = new DelegateProgress<double>(p =>
                 progress?.Report(new BuildProgress(BuildStage.Archiving, p, "Creating 7z archive")));
             await _sevenZip.CreateArchiveAsync(
                 request.SevenZip, stageDirectory, archivePath, request.CompressionLevel, archiveProgress, cancellationToken)
@@ -251,5 +253,10 @@ public sealed class InstallerBuilder(SevenZipRunner sevenZip)
         catch (UnauthorizedAccessException)
         {
         }
+    }
+
+    private sealed class DelegateProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 }
