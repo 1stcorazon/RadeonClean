@@ -51,7 +51,7 @@
             <ItemsControl ItemsSource="{Binding Items}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Padding="14,11">
+                        <Border Padding="12,11">
                             <Border.Style>
                                 <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                     <Setter Property="Margin" Value="0,0,0,8" />
@@ -65,10 +65,39 @@
                             </Border.Style>
                             <Grid>
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
+
+                                <!-- Fluent icon tile on the left (accent for top-level parts, muted for child parts) -->
+                                <Border Grid.Column="0" Width="34" Height="34" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Top">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Path Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Data="{Binding Icon, Converter={StaticResource IconConverter}}">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChild}" Value="True">
+                                                        <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                </Border>
+
+                                <StackPanel Grid.Column="1">
                                     <WrapPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding PackageNameDisplay}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
@@ -88,7 +117,7 @@
                                 </StackPanel>
 
                                 <!-- WinUI ToggleSwitch on the right (On = keep, Off = remove) -->
-                                <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Top">
+                                <StackPanel Grid.Column="2" Margin="14,0,0,0" VerticalAlignment="Top">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                         <TextBlock Text="{Binding IsIncluded, Converter={StaticResource OnOffConverter}}" Width="26" TextAlignment="Right"
                                                    VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />

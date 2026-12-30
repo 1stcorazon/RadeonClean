@@ -9,6 +9,7 @@
       "title": "Display Driver",
       "description": "Core Radeon display driver files. Required for the GPU to function.",
       "packageName": "Example\\Packages\\Drivers\\Display",
+      "icon": "desktop",
       "category": "Drivers",
       "required": true,
       "paths": ["Example/Packages/Drivers/Display"]
@@ -18,6 +19,7 @@
       "title": "HD Audio Driver",
       "description": "HDMI / DisplayPort audio driver.",
       "packageName": "Example\\Packages\\Drivers\\Audio",
+      "icon": "speaker_2",
       "category": "Drivers",
       "paths": ["Example/Packages/Drivers/Audio"]
     },
@@ -26,6 +28,7 @@
       "title": "AMD Software (Adrenalin UI)",
       "description": "The Radeon control center app and its background services.",
       "packageName": "Example\\Packages\\Apps\\AMD Software",
+      "icon": "settings",
       "category": "Apps",
       "paths": ["Example/Packages/Apps/AMD Software"]
     },
@@ -34,6 +37,7 @@
       "title": "Telemetry & User Experience Program",
       "description": "Usage data collection components.",
       "packageName": "Example\\Packages\\Apps\\Telemetry",
+      "icon": "data_usage",
       "category": "Privacy",
       "paths": ["Example/Packages/Apps/Telemetry"]
     }
@@ -55,18 +59,20 @@
   ],
   "tweaks": [
     {
-      "id": "disable-telemetry",
-      "title": "Disable telemetry and the User Experience Program",
+      "id": "telemetry-and-uep",
+      "title": "Telemetry and User Experience Program",
       "description": "Turns off usage data collection after the driver is installed.",
       "group": "Privacy",
+      "icon": "shield_checkmark",
       "recommended": true,
       "defaultEnabled": false
     },
     {
-      "id": "disable-crash-defender",
-      "title": "Disable Crash Defender notifications",
+      "id": "crash-defender-notifications",
+      "title": "Crash Defender notifications",
       "description": "Stops the optional crash reporter from running in the background.",
       "group": "Services",
+      "icon": "shield",
       "defaultEnabled": false
     }
   ]

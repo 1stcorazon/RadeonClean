@@ -26,7 +26,8 @@ manifest's `detectAny` patterns, and uses the first one that matches.
       "title": "Display Driver",
       "description": "Shown under the title in the UI",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF", // original package/folder name, shown in parentheses
-      "category": "Drivers",           // chip label: Drivers, Apps, Privacy, Other...
+      "icon": "desktop",               // optional: icon name from Themes/Icons.xaml ("shield", "usb_plug", ...)
+      "category": "Drivers",           // category label stored in the manifest (not shown on cards)
       "required": true,                // cannot be switched off
       "defaultIncluded": true,         // initial switch state for optional components
       "dependsOn": [],                 // ids that must be included if this one is included (and that act as parent switches)
@@ -47,12 +48,13 @@ manifest's `detectAny` patterns, and uses the first one that matches.
   ],
   "tweaks": [
     {
-      "id": "disable-telemetry",
-      "title": "Disable telemetry tasks",
-      "description": "Shown under the title",
+      "id": "uep-tasks",
+      "title": "User Experience Program tasks", // name the task; do not start with "Disable"
+      "description": "Turns off the tasks that install the optional program after setup.",
       "group": "Privacy",
+      "icon": "shield_checkmark",      // optional: icon shown on the left of the tweak card
       "recommended": true,
-      "defaultEnabled": false,
+      "defaultEnabled": false,         // tweaks are opt-in: keep this false
       "requiresAdmin": false,
       "action": "scheduledTaskDisable", // notImplemented | scheduledTaskDisable (others are reserved)
       "parameters": { "files": "Config/AMDAUEPInstaller.xml;Config/InstallUEP.xml" }
@@ -131,12 +133,36 @@ Suppression and AMD Link controller emulation while keeping monitor audio suppor
 debloat drops all four display parts. Anything else is up to the user's switches. Turning any
 switch by hand clears the active preset selection.
 
-## Tweaks (build-time)
+## Icons
+
+Components and tweaks take an optional `"icon"` name. The app turns `snake_case` into the
+resource key `IconPascalCase` and looks it up in `src/RadeonClean.App/Themes/Icons.xaml`
+(Fluent UI System Icons, MIT, 20px regular). Available names in the current icon set:
+
+`box`, `cube`, `desktop`, `shield`, `mic`, `speaker_1`, `speaker_2`, `tv`, `laptop`, `games`,
+`sparkle`, `camera`, `usb_plug`, `settings`, `code`, `gauge`, `data_usage`, `arrow_sync`,
+`shield_checkmark`, `link`
+
+Unknown or empty names fall back to `cube`, so adding a new icon is just adding its geometry
+resource and using the matching name.
+
+## Tweaks (build-time, opt-in)
+
+Tweaks are user-enabled switches: shipped tweaks all use `"defaultEnabled": false` so nothing is
+applied unless the user turns that switch on. Titles name the task instead of starting with
+"Disable" ("AMD auto-update background tasks", "User Experience Program tasks", "AMD Link tasks").
 
 `action: "scheduledTaskDisable"` is applied during the build to the staged copy of the package:
 for every file in the semicolon-separated `parameters.files` list, the task XML's
 `Task/Settings/Enabled` element is set to `false` (trigger-level `Enabled` elements are left
 alone). Missing files are skipped. The extracted source folder is never modified.
+
+The shipped `adrenalin-2026.json` only offers the three verified task tweaks above. The remaining
+AMD helper tasks (`EnableWindowsDriverSearch`, `AMDScoSupportTypeUpdate`, `AMDUWPLauncher`) are
+not offered: their task XMLs and `InstallManagerApp.exe` show hardware- or feature-specific work
+(Bluetooth SCO support type on certain AMD laptops, Windows driver update search, launching the
+AMD UWP app), so they must not be disabled blindly. Do not add a tweak for a task before its
+effect has been verified.
 
 All other actions (`notImplemented`, `registryValue`, `serviceDisable`, `fileWrite`) are shown in
 the UI and recorded in the build plan, but are not applied automatically yet.

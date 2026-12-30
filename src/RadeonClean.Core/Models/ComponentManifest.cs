@@ -51,6 +51,9 @@ public sealed record ComponentDefinition
     /// <summary>Original package/folder name shown in parentheses next to the friendly title.</summary>
     public string PackageName { get; init; } = "";
 
+    /// <summary>Optional icon name (for example "shield", "usb_plug") from the app icon set.</summary>
+    public string Icon { get; init; } = "";
+
     public string Category { get; init; } = "Other";
 
     /// <summary>Required components cannot be excluded and are kept in every build.</summary>
@@ -114,6 +117,10 @@ public sealed record TweakDefinition
     public string Title { get; init; } = "";
     public string Description { get; init; } = "";
     public string Group { get; init; } = "General";
+
+    /// <summary>Optional icon name (for example "arrow_sync", "link") from the app icon set.</summary>
+    public string Icon { get; init; } = "";
+
     public bool Recommended { get; init; }
     public bool DefaultEnabled { get; init; }
     public bool RequiresAdmin { get; init; } = true;

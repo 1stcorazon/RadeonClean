@@ -93,7 +93,7 @@ public class SevenZipIntegrationTests
             Selection = new ComponentSelection
             {
                 ExcludedComponentIds = new HashSet<string>(["telemetry", "amd-software"]),
-                EnabledTweakIds = new HashSet<string>(["disable-telemetry"]),
+                EnabledTweakIds = new HashSet<string>(["telemetry-and-uep"]),
             },
             Sfx = new SfxConfig { Title = "RadeonClean integration test" },
             CompressionLevel = 1,

@@ -137,10 +137,25 @@ public class RealPackageLayoutTests
         });
         Assert.False(invalid.Succeeded);
 
-        // Tweaks: every referenced task XML exists, and applying the default tweaks to a copy
-        // disables Settings/Enabled while leaving trigger Enabled values alone.
-        Assert.NotEmpty(manifest.Tweaks);
+        // Tweaks: all off by default, positive titles describing the task, and each offered tweak
+        // is tested by applying it to a copy: Settings/Enabled becomes false while trigger Enabled
+        // values stay alone.
+        Assert.Equal(3, manifest.Tweaks.Count);
         Assert.All(manifest.Tweaks, t => Assert.Equal(TweakActionKind.ScheduledTaskDisable, t.Action));
+        Assert.All(manifest.Tweaks, t => Assert.False(t.DefaultEnabled, $"Tweak '{t.Id}' must be off by default."));
+        Assert.All(manifest.Tweaks, t => Assert.False(t.Title.StartsWith("Disable", StringComparison.OrdinalIgnoreCase),
+            $"Tweak title '{t.Title}' should name the task instead of starting with 'Disable'."));
+        Assert.All(manifest.Tweaks, t => Assert.False(string.IsNullOrWhiteSpace(t.Icon), $"Tweak '{t.Id}' needs an icon."));
+        Assert.All(manifest.Components, c => Assert.False(string.IsNullOrWhiteSpace(c.Icon), $"Component '{c.Id}' needs an icon."));
+
+        // The remaining AMD helper tasks are hardware or feature specific (Bluetooth SCO support,
+        // Windows driver search, UWP launcher) and stay out of the shipped manifest until verified.
+        Assert.DoesNotContain(manifest.Tweaks, t =>
+            t.Parameters.TryGetValue("files", out var files) &&
+            (files.Contains("EnableWindowsDriverSearch", StringComparison.OrdinalIgnoreCase) ||
+             files.Contains("AMDScoSupportTypeUpdate", StringComparison.OrdinalIgnoreCase) ||
+             files.Contains("AMDUWPLauncher", StringComparison.OrdinalIgnoreCase)));
+
         using var configCopy = new TempDir();
         foreach (var relative in manifest.Tweaks.SelectMany(t => t.Parameters["files"].Split(';', StringSplitOptions.RemoveEmptyEntries)))
         {
@@ -152,12 +167,10 @@ public class RealPackageLayoutTests
             File.Copy(source, target, overwrite: true);
         }
 
-        var defaultTweaks = manifest.Tweaks.Where(t => t.DefaultEnabled).ToArray();
-        Assert.NotEmpty(defaultTweaks);
-        var applied = TweakApplier.Apply(configCopy.Path, defaultTweaks);
-        Assert.Equal(defaultTweaks.Length, applied.Count);
+        var applied = TweakApplier.Apply(configCopy.Path, manifest.Tweaks);
+        Assert.Equal(manifest.Tweaks.Count, applied.Count);
         Assert.All(applied, r => Assert.True(r.FilesModified > 0, $"Tweak '{r.TweakId}' modified no files."));
-        foreach (var relative in defaultTweaks.SelectMany(t => t.Parameters["files"].Split(';', StringSplitOptions.RemoveEmptyEntries)))
+        foreach (var relative in manifest.Tweaks.SelectMany(t => t.Parameters["files"].Split(';', StringSplitOptions.RemoveEmptyEntries)))
         {
             var document = XDocument.Load(Path.Combine(configCopy.Path, relative.Replace('\\', '/').Trim().Replace('/', Path.DirectorySeparatorChar)));
             var settings = document.Root!.Elements().Single(e => e.Name.LocalName == "Settings");

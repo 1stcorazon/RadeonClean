@@ -14,7 +14,8 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
 
 - **WPF wizard (MVVM):** Driver → Components → Tweaks → Build & install, with live plan preview, validation and error reporting.
 - **Windows 11 look (WinUI style), dark & light:** every surface, card, button, input, scrollbar and switch follows the Windows 11 (WinUI) palette and shapes with the red accent kept; dark is the default and the **Dark mode** switch in the header changes the theme live (the title bar follows).
-- **WinUI switches instead of checkboxes:** Components and Tweaks use Windows 11 toggle switches with **On / Off** labels. For components, On = keep and Off = remove. For tweaks, On = the tweak is applied (for example, the AMD background task is disabled) and Off = AMD's default behaviour.
+- **WinUI switches instead of checkboxes:** Components and Tweaks use Windows 11 toggle switches with **On / Off** labels. For components, On = keep and Off = remove. For tweaks, all switches start off; turning one on applies that tweak (for example, AMD's auto-update background tasks are turned off) and off leaves AMD's default behaviour.
+- **Icons:** every component and tweak card has a Fluent UI System Icon on the left (Windows 11 style); the manifest picks it with `"icon": "shield"` style names. Unknown names fall back to a neutral cube.
 - **GPU detection:** lists display adapters from the Windows display class registry key and flags AMD adapters (PCI vendor `1002`).
 - **Three driver sources (NVCleanstall-style):**
   - **Best driver for my hardware:** automatically downloads the recommended Adrenalin package from amd.com, verifies it, and unpacks it with 7-Zip.
@@ -29,7 +30,7 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
 - **Presets (only two), managing display parts too:** quick-selection pills above the component list: **Recommended** (default; keeps the display driver core, monitor audio support, AMD Settings and the audio parts; removes telemetry, NPU, camera/ISP, Ryzen Master SDK, AMD Crash Defender, AMD Noise Suppression and AMD Controller Emulation) and **Full debloat** (keeps only installer framework, display driver core and AMD Settings; also removes every audio driver, HD Audio Controller Extension, Crash Defender, Noise Suppression, AMD Controller Emulation, USB-C, Visual C++, Ryzen Master SDK, NPU, camera/ISP and telemetry). Presets only move the switches: the display driver is locked on, AMD Settings stays on by default in every preset but can be turned off. Any manual switch change clears the active preset highlight.
 - **Save or run directly:** on the Build step choose **Save installer file (.exe)** (fast 7-Zip compression level 1 into one self-extracting setup; afterwards a final prompt asks whether to **Run installer now** or **Just keep the file**) or **Run installer when ready (fast)** (skips repacking: stages the trimmed files and launches AMD Setup directly).
 - **Vendor manifest filtering:** when a component is excluded, its entries are also stripped from AMD's JSON manifests (`Config/InstallManifest.json`, `InstallLegacy.json`, `cccmanifest_64.json`) in the staged copy, so the vendor installer no longer references removed files.
-- **Build-time tweaks:** real tweaks that rewrite AMD's scheduled-task XML files in the staged package (`scheduledTaskDisable`): auto-update tasks, User Experience Program tasks and AMD Link tasks are recommended and on by default; the remaining helper tasks are off by default.
+- **Build-time tweaks (all off by default):** three opt-in tweaks rewrite AMD's scheduled-task XML files in the staged package (`scheduledTaskDisable`), titled by the task they manage instead of starting with "Disable": **AMD auto-update background tasks** (AMD Updater, AMD COMPUTE, AMD RELAUNCHER), **User Experience Program tasks** (AMDInstallLauncher, AMDInstallUEP) and **AMD Link tasks** (AMDLinkUpdate, ModifyLinkUpdate; AMD Link is discontinued). The remaining AMD helper tasks (EnableWindowsDriverSearch, AMDScoSupportTypeUpdate, AMDUWPLauncher) are intentionally not offered: inspecting their task XMLs and `InstallManagerApp.exe` shows they do hardware- or feature-specific work (Bluetooth SCO support type on affected AMD laptops, Windows driver update search, launching the AMD UWP app), so they are not safe to disable blindly.
 - **Plan validation:** required components can't be removed, missing dependencies are reported, unknown ids rejected.
 - **Staging + repacking:** copies only kept files, applies manifest filters and tweaks to the staged copy, creates a `.7z` with `7zr.exe` and wraps it with the `7zSD.sfx` installer module into a single setup `.exe`, with SHA-256 of the output.
 - **Resumable downloader** (`DriverDownloader`): HTTP Range resume, progress, SHA-256 verification, skip-if-already-verified.
@@ -87,11 +88,12 @@ RadeonClean/
 │  └─ RadeonClean.App/             net10.0-windows WPF app (CommunityToolkit.Mvvm)
 │     ├─ ViewModels/               MainViewModel + step view-models
 │     ├─ Views/                    DriverStepView, ComponentsStepView, TweaksStepView, BuildStepView
-│     ├─ Themes/                  Dark.xaml, Light.xaml (Windows 11 / WinUI palette with red accent)
+│     ├─ Themes/                  Dark.xaml, Light.xaml (WinUI palette, red accent), Icons.xaml (Fluent UI icons)
 │     └─ App.xaml(.cs), MainWindow.xaml(.cs), Converters.cs, ThemeManager.cs
 ├─ tests/RadeonClean.Core.Tests/   xunit tests (unit tests + real 7-Zip integration + opt-in real-package layout test)
 ├─ manifests/                      adrenalin-2026.json, example-layout.json + README (schema, matching rules, checklist)
 ├─ third_party/7zip/               README only; binaries fetched by script and git-ignored
+├─ third_party/fluentui-icons/     MIT license + note for the Fluent UI System Icons used in Icons.xaml
 ├─ scripts/                        fetch-7zip.ps1, make-demo-package.ps1
 ├─ .github/workflows/ci.yml        build + test on push/PR; self-contained win-x64 release on v* tags
 ├─ Directory.Build.props           nullable, warnings-as-errors, RollForward Major
@@ -120,7 +122,7 @@ See [`manifests/README.md`](manifests/README.md) for the schema, matching rules 
 - **Signed driver payloads are never modified.** Component rules only remove optional packages/apps; tweaks are installer-level or post-install setting changes.
 - **No driver redistribution.** Drivers are downloaded from AMD at runtime; the repo contains no AMD binaries.
 - **Trademarks:** not affiliated with AMD; uses names only to describe compatibility. Uses "NVCleanstall" only as a UX inspiration; no code or assets from it are used (clean-room MIT implementation).
-- **Third-party:** .NET/WPF (MIT), CommunityToolkit.Mvvm (MIT), xunit (Apache-2.0), 7-Zip `7zr.exe` (LGPL-2.1+, unmodified separate executable, fetched not vendored) and `7zSD.sfx` from the LZMA SDK (public domain, fetched not vendored).
+- **Third-party:** .NET/WPF (MIT), CommunityToolkit.Mvvm (MIT), xunit (Apache-2.0), 7-Zip `7zr.exe` (LGPL-2.1+, unmodified separate executable, fetched not vendored), `7zSD.sfx` from the LZMA SDK (public domain, fetched not vendored) and [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT, path data embedded in `Themes/Icons.xaml`, license in `third_party/fluentui-icons`).
 
 ## License
 

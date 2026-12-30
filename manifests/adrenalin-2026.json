@@ -12,6 +12,7 @@
       "title": "AMD Installer Framework",
       "description": "AMD setup, install manager, config files and resources. Required.",
       "packageName": "Bin64, Config, Setup.exe",
+      "icon": "box",
       "category": "Core",
       "required": true,
       "paths": ["Bin64", "Config", "Setup.exe"]
@@ -21,6 +22,7 @@
       "title": "AMD Crash Defender",
       "description": "Crash logging and recovery driver. Off removes its sub-package; Windows may still register its service, which you can disable in Windows Services.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF\\amdfendr",
+      "icon": "shield",
       "category": "Display driver",
       "dependsOn": ["display-driver"],
       "paths": ["Packages/Drivers/Display/WT6A_INF/amdfendr"]
@@ -30,6 +32,7 @@
       "title": "AMD Noise Suppression",
       "description": "Microphone noise suppression filter, about 62 MB. Not needed by most people.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF\\amdfdans",
+      "icon": "mic",
       "category": "Display driver",
       "dependsOn": ["display-driver"],
       "paths": ["Packages/Drivers/Display/WT6A_INF/amdfdans"]
@@ -39,6 +42,7 @@
       "title": "HD Audio Controller Extension",
       "description": "Needed only if you use monitor audio over HDMI or DisplayPort.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF\\amdafd",
+      "icon": "speaker_1",
       "category": "Display driver",
       "dependsOn": ["display-driver"],
       "paths": ["Packages/Drivers/Display/WT6A_INF/amdafd"]
@@ -48,6 +52,7 @@
       "title": "AMD Controller Emulation (AMD Link)",
       "description": "Controller emulation for the discontinued AMD Link app. Safe to remove.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF\\amdxe",
+      "icon": "games",
       "category": "Display driver",
       "dependsOn": ["display-driver"],
       "paths": ["Packages/Drivers/Display/WT6A_INF/amdxe"]
@@ -57,6 +62,7 @@
       "title": "Display Driver",
       "description": "Core Radeon graphics driver. Required. The optional parts below can be turned off individually.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF",
+      "icon": "desktop",
       "category": "Drivers",
       "required": true,
       "paths": ["Packages/Drivers/Display"]
@@ -66,6 +72,7 @@
       "title": "Audio Drivers",
       "description": "Master switch for all AMD audio drivers. The parts below can be turned off one by one.",
       "packageName": "Packages\\Drivers\\Audio",
+      "icon": "speaker_2",
       "category": "Drivers",
       "paths": []
     },
@@ -74,6 +81,7 @@
       "title": "HDMI / DisplayPort Audio",
       "description": "Monitor and TV sound over HDMI or DisplayPort. Turn off if you use USB, Bluetooth or speakers.",
       "packageName": "Packages\\Drivers\\Audio\\hdmi + HDABus",
+      "icon": "tv",
       "category": "Drivers",
       "dependsOn": ["audio-drivers"],
       "paths": ["Packages/Drivers/Audio/hdmi", "Packages/Drivers/Audio/HDABus"],
@@ -89,6 +97,7 @@
       "title": "Audio CoProcessor, SoundWire & Streaming",
       "description": "Laptop audio (ACP, SoundWire, I2S) and streaming filter. Not needed on most desktops.",
       "packageName": "Packages\\Drivers\\Audio\\acp* + i2s + sdw* + safd",
+      "icon": "laptop",
       "category": "Drivers",
       "dependsOn": ["audio-drivers"],
       "paths": ["Packages/Drivers/Audio/acp*", "Packages/Drivers/Audio/I2S", "Packages/Drivers/Audio/safd", "Packages/Drivers/Audio/sdw*"],
@@ -108,6 +117,7 @@
       "title": "NPU Drivers (Ryzen AI)",
       "description": "Ryzen AI laptop NPU drivers. Not used by desktop graphics cards. Saves about 487 MB.",
       "packageName": "Packages\\Drivers\\AMDNPUMCDM + AMDNPUWDF",
+      "icon": "sparkle",
       "category": "Drivers",
       "paths": ["Packages/Drivers/AMDNPUMCDM", "Packages/Drivers/AMDNPUWDF"],
       "manifestFilters": [
@@ -119,6 +129,7 @@
       "title": "Camera / ISP Drivers",
       "description": "Laptop camera sensor and ISP drivers. Not needed on desktops.",
       "packageName": "Packages\\Drivers\\AMDISP",
+      "icon": "camera",
       "category": "Drivers",
       "paths": ["Packages/Drivers/AMDISP"],
       "manifestFilters": [
@@ -130,6 +141,7 @@
       "title": "USB-C (UCSI) Driver",
       "description": "USB Type-C (UCSI) driver, about 0.1 MB.",
       "packageName": "Packages\\Drivers\\SBDrv\\AMDUCSI",
+      "icon": "usb_plug",
       "category": "Drivers",
       "paths": ["Packages/Drivers/SBDrv"],
       "manifestFilters": [
@@ -142,6 +154,7 @@
       "title": "AMD Settings",
       "description": "Radeon Software name and icons. Keep on if you use AMD Software.",
       "packageName": "Packages\\Apps\\CNBranding + CCC2",
+      "icon": "settings",
       "category": "Apps",
       "paths": ["Packages/Apps/CNBranding", "Packages/Apps/CCC2"],
       "manifestFilters": [
@@ -154,6 +167,7 @@
       "title": "Visual C++ 2022 Redistributable",
       "description": "Bundled Visual C++ 2022 runtime. Safe to remove if it is already installed.",
       "packageName": "Packages\\Apps\\VC22RTx64\\vcredist_x64",
+      "icon": "code",
       "category": "Apps",
       "paths": ["Packages/Apps/VC22RTx64"],
       "manifestFilters": [
@@ -167,6 +181,7 @@
       "title": "Ryzen Master SDK",
       "description": "CPU monitoring SDK for Ryzen Master. Safe to remove if you do not use Ryzen Master.",
       "packageName": "Packages\\Apps\\RyzenMasterSDK",
+      "icon": "gauge",
       "category": "Apps",
       "paths": ["Packages/Apps/RyzenMasterSDK"],
       "manifestFilters": [
@@ -179,6 +194,7 @@
       "title": "AMD User Experience Program",
       "description": "Optional usage data collection program. Off by default.",
       "packageName": "Packages\\Apps\\AUEP64",
+      "icon": "data_usage",
       "category": "Privacy",
       "defaultIncluded": false,
       "paths": ["Packages/Apps/AUEP64"],
@@ -205,48 +221,40 @@
   ],
   "tweaks": [
     {
-      "id": "disable-amd-auto-update-tasks",
-      "title": "Disable AMD auto-update background tasks",
-      "description": "Sets the AMD Updater, AMD COMPUTE and AMD RELAUNCHER scheduled tasks to disabled in the installer so they do not run after installation.",
+      "id": "amd-auto-update-tasks",
+      "title": "AMD auto-update background tasks",
+      "description": "Turns off the AMD Updater, AMD COMPUTE and AMD RELAUNCHER tasks so AMD Software does not check for updates on its own. Manual updates still work.",
       "group": "Background tasks",
+      "icon": "arrow_sync",
       "recommended": true,
-      "defaultEnabled": true,
+      "defaultEnabled": false,
       "requiresAdmin": false,
       "action": "scheduledTaskDisable",
       "parameters": { "files": "Config/AMDUpdater.xml;Config/AMDCOMPUTE.xml;Config/AMDRELAUNCHER.xml" }
     },
     {
-      "id": "disable-uep-tasks",
-      "title": "Disable User Experience Program tasks",
-      "description": "Disables the AMDInstallLauncher and AMDInstallUEP scheduled tasks that install the User Experience Program after setup.",
+      "id": "uep-tasks",
+      "title": "User Experience Program tasks",
+      "description": "Turns off the tasks that install the optional User Experience Program after setup.",
       "group": "Privacy",
+      "icon": "shield_checkmark",
       "recommended": true,
-      "defaultEnabled": true,
+      "defaultEnabled": false,
       "requiresAdmin": false,
       "action": "scheduledTaskDisable",
       "parameters": { "files": "Config/AMDAUEPInstaller.xml;Config/InstallUEP.xml" }
     },
     {
-      "id": "disable-amd-link-tasks",
-      "title": "Disable AMD Link tasks",
-      "description": "Disables the AMD Link Driver and ModifyLinkUpdate scheduled tasks. AMD Link is discontinued, so these tasks are not needed.",
+      "id": "amd-link-tasks",
+      "title": "AMD Link tasks",
+      "description": "Turns off the AMD Link Driver and ModifyLinkUpdate tasks. AMD Link is discontinued, so they are not needed.",
       "group": "Background tasks",
+      "icon": "link",
       "recommended": true,
-      "defaultEnabled": true,
-      "requiresAdmin": false,
-      "action": "scheduledTaskDisable",
-      "parameters": { "files": "Config/AMDLinkDriverUpdate.xml;Config/ModifyLinkUpdate.xml" }
-    },
-    {
-      "id": "disable-helper-tasks",
-      "title": "Disable remaining AMD helper tasks",
-      "description": "Also disables EnableWindowsDriverSearch, AMDScoSupportTypeUpdate and AMDUWPLauncher. Leave this off unless you want no AMD background tasks at all; AMD Software launch behaviour is untested with this enabled.",
-      "group": "Background tasks",
-      "recommended": false,
       "defaultEnabled": false,
       "requiresAdmin": false,
       "action": "scheduledTaskDisable",
-      "parameters": { "files": "Config/EnableWindowsDriverSearch.xml;Config/AMDScoSupportTypeUpdate.xml;Config/AMDUWPLauncher.xml" }
+      "parameters": { "files": "Config/AMDLinkDriverUpdate.xml;Config/ModifyLinkUpdate.xml" }
     }
   ]
 }

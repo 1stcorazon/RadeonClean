@@ -15,6 +15,8 @@ public sealed partial class TweakItemViewModel : ObservableObject
 
     public TweakDefinition Definition { get; }
 
+    public string Icon => Definition.Icon;
+
     public string Title => Definition.Title;
 
     public string Description => Definition.Description;

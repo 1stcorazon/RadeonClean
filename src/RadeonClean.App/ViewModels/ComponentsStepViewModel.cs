@@ -27,6 +27,8 @@ public sealed partial class ComponentItemViewModel : ObservableObject
 
     public string Id => Definition.Id;
 
+    public string Icon => Definition.Icon;
+
     public string Title => Definition.Title;
 
     public string PackageNameDisplay => HasPackageName ? $"({Definition.PackageName})" : string.Empty;

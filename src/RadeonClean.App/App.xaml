@@ -9,12 +9,15 @@
             <ResourceDictionary.MergedDictionaries>
                 <!-- Default theme. ThemeManager.Apply swaps this dictionary at runtime. -->
                 <ResourceDictionary Source="/RadeonClean;component/Themes/Dark.xaml" />
+                <!-- Fluent UI System Icons (MIT) used by component and tweak switches. -->
+                <ResourceDictionary Source="/RadeonClean;component/Themes/Icons.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
             <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
             <local:NotEmptyToVisibilityConverter x:Key="NotEmptyToVisibility" />
             <local:OnOffConverter x:Key="OnOffConverter" />
+            <local:IconNameToGeometryConverter x:Key="IconConverter" />
 
             <!-- Step views -->
             <DataTemplate DataType="{x:Type vm:DriverStepViewModel}">
