@@ -54,7 +54,7 @@ manifest's `detectAny` patterns, and uses the first one that matches.
       "group": "Privacy",
       "icon": "shield_checkmark",      // optional: icon shown on the left of the tweak card
       "recommended": true,
-      "defaultEnabled": false,         // tweaks are opt-in: keep this false
+      "defaultEnabled": false,         // false = task is kept by default (switch starts On); keep this false
       "requiresAdmin": false,
       "action": "scheduledTaskDisable", // notImplemented | scheduledTaskDisable (others are reserved)
       "parameters": { "files": "Config/AMDAUEPInstaller.xml;Config/InstallUEP.xml" }
@@ -141,32 +141,35 @@ resource key `IconPascalCase` and looks it up in `src/RadeonClean.App/Themes/Ico
 
 `box`, `cube`, `desktop`, `shield`, `mic`, `speaker_1`, `speaker_2`, `tv`, `laptop`, `games`,
 `sparkle`, `camera`, `usb_plug`, `settings`, `code`, `gauge`, `data_usage`, `arrow_sync`,
-`shield_checkmark`, `link`, `weather_moon`, `weather_sunny`, `wrench`
+`shield_checkmark`, `link`, `weather_moon`, `weather_sunny`, `wrench`, `arrow_download`,
+`apps_list`, `folder_open`, `checkmark_circle`, `info`, `arrow_clockwise`, `document`
 
 Unknown or empty names fall back to `cube`, so adding a new icon is just adding its geometry
 resource and using the matching name.
 
-## Tweaks (build-time, opt-in)
+## Tweaks (build-time, kept by default)
 
-Tweaks are user-enabled switches: shipped tweaks all use `"defaultEnabled": false` so nothing is
-applied unless the user turns that switch on. Titles name the task instead of starting with
-"Disable" ("AMD auto-update background tasks", "User Experience Program tasks", "AMD Link tasks",
-"AMD helper tasks"). Recommended tweaks show a "Recommended to turn on" badge; tweaks with
-`"recommended": false` show "Only if needed" and should explain the trade-offs in their
-description.
+Tweaks use the same switch meaning as components: **On keeps the AMD task, Off disables it in
+the installer**. In the manifest, `"defaultEnabled": false` means the tweak is not applied by
+default, so the task is kept and the switch starts On; `"defaultEnabled": true` would mean the
+task is not kept by default. All shipped tweaks use `false`. Titles name the task instead of
+starting with "Disable" ("AMD auto-update background tasks", "User Experience Program tasks",
+"AMD Link tasks", "AMD helper tasks"). Recommended tweaks show a "Safe to turn off" badge;
+tweaks with `"recommended": false` show "Only turn off if needed" and should explain the
+trade-offs in their description.
 
 `action: "scheduledTaskDisable"` is applied during the build to the staged copy of the package:
 for every file in the semicolon-separated `parameters.files` list, the task XML's
 `Task/Settings/Enabled` element is set to `false` (trigger-level `Enabled` elements are left
 alone). Missing files are skipped. The extracted source folder is never modified.
 
-The shipped `adrenalin-2026.json` offers a fourth opt-in tweak, **AMD helper tasks**
+The shipped `adrenalin-2026.json` offers a fourth tweak, **AMD helper tasks**
 (`EnableWindowsDriverSearch`, `AMDScoSupportTypeUpdate`, `AMDUWPLauncher`), with
-`"recommended": false` and `"defaultEnabled": false`. Its description explains why it is marked
-"Only if needed": the task XMLs and `InstallManagerApp.exe` show hardware- or feature-specific
-work (Bluetooth SCO support type on certain AMD laptops, Windows driver update search, launching
-the AMD UWP app). Keep such explanations in the description for any advanced tweak so users can
-decide before enabling it.
+`"recommended": false` and `"defaultEnabled": false` (so it starts On/kept and shows "Only turn
+off if needed"). Its description explains why: the task XMLs and `InstallManagerApp.exe` show
+hardware- or feature-specific work (Bluetooth SCO support type on certain AMD laptops, Windows
+driver update search, launching the AMD UWP app). Keep such explanations in the description for
+any advanced tweak so users can decide before turning it off.
 
 All other actions (`notImplemented`, `registryValue`, `serviceDisable`, `fileWrite`) are shown in
 the UI and recorded in the build plan, but are not applied automatically yet.

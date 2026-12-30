@@ -14,6 +14,7 @@ using RadeonClean.Core.Models;
 using RadeonClean.Core.Packaging;
 using RadeonClean.Core.Platform;
 using RadeonClean.Core.Planning;
+using RadeonClean.Core.Util;
 
 namespace RadeonClean.App.ViewModels;
 
@@ -41,12 +42,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly BuildPlanner _planner = new();
     private readonly PackageInspector _inspector = new();
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly string _cacheRoot = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadeonClean");
     private ComponentManifest? _manifest;
     private PackageInspection? _inspection;
     private BuildPlan? _lastPlan;
     private string? _packageRoot;
     private string? _preparedSource;
     private string? _lastBuiltOutput;
+    private string? _activeStageDirectory;
+    private Process? _activeSetupProcess;
 
     public MainViewModel(
         IGpuDetector gpuDetector,
@@ -158,7 +163,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string StepCounterText => $"Step {CurrentStep + 1} of 4";
 
-    public string BuildButtonText => BuildStep.IsRunMode ? "Build & run installer" : "Build installer";
+    public string BuildButtonText => BuildStep.IsRunMode ? "Build & run installer" : "Create installer file";
 
     partial void OnCurrentStepChanged(int value)
     {
@@ -269,8 +274,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsBusyProgressVisible = false;
         BuildStep.HasResult = false;
         BuildStep.PromptVisible = false;
+        BuildStep.CleanupVisible = false;
         BuildStep.OutcomeText = string.Empty;
         BuildStep.LastOutputPath = null;
+        BuildStep.ResultSha256 = string.Empty;
         BuildStep.IsBuilding = true;
         IsBusy = true;
         BuildStep.ProgressFraction = 0;
@@ -320,10 +327,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 _lastBuiltOutput = result.OutputPath;
                 BuildStep.LastOutputPath = result.OutputPath;
                 BuildStep.HasResult = true;
-                BuildStep.ResultTitle = "Installer saved";
+                BuildStep.ResultTitle = "Installer created";
                 BuildStep.ResultDetails = $"{result.OutputPath}  ·  {InstallerBuilder.FormatBytes(result.OutputBytes)}";
                 BuildStep.ResultSha256 = result.OutputSha256;
                 BuildStep.PromptVisible = true;
+                RefreshCleanupInfo();
                 BuildStep.ProgressFraction = 100;
                 BuildStep.ProgressMessage = "Done";
                 Steps[3].IsDone = true;
@@ -347,9 +355,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async Task BuildAndRunDirectAsync(ComponentSelection selection, IProgress<BuildProgress> progress)
     {
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var stagingDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "RadeonClean", "stage", "run-" + stamp);
+        var stagingDirectory = Path.Combine(_cacheRoot, "stage", "run-" + stamp);
         var preparation = await _installerBuilder.PrepareDirectRunAsync(
             new DirectRunRequest
             {
@@ -363,47 +369,163 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         BuildStep.ProgressFraction = 100;
         BuildStep.ProgressMessage = "Launching AMD Setup…";
-        Process.Start(new ProcessStartInfo(preparation.SetupExecutablePath)
+        var process = Process.Start(new ProcessStartInfo(preparation.SetupExecutablePath)
         {
             UseShellExecute = true,
             WorkingDirectory = preparation.StagingDirectory,
         });
+
+        _activeStageDirectory = preparation.StagingDirectory;
+        _activeSetupProcess = process;
 
         BuildStep.HasResult = true;
         BuildStep.ResultTitle = "AMD Setup launched";
         BuildStep.ResultDetails = $"Running directly from the trimmed staging folder (no repack, nothing compressed):{Environment.NewLine}{preparation.StagingDirectory}";
         BuildStep.ResultSha256 = string.Empty;
         BuildStep.PromptVisible = false;
-        BuildStep.OutcomeText = "AMD Setup is starting from the trimmed staging folder. Because you chose the fast path, no 7-Zip archive was created and no compression ran.";
+        BuildStep.SetupRunning = process is not null;
+        BuildStep.CleanupVisible = true;
+        RefreshCleanupInfo();
+        BuildStep.OutcomeText = process is not null
+            ? "AMD Setup is starting from the trimmed staging folder. Cleanup runs automatically when AMD Setup finishes if 'Clean up temporary files' is on."
+            : "AMD Setup was started from the trimmed staging folder. RadeonClean could not watch the process; use 'Clean up now' once the installation is done.";
         Steps[3].IsDone = true;
+
+        if (process is not null)
+        {
+            _ = WaitForSetupAndMaybeCleanAsync(process);
+        }
     }
 
     [RelayCommand]
-    private void RunInstaller()
+    private async Task RunInstallerAsync()
     {
         if (string.IsNullOrWhiteSpace(_lastBuiltOutput) || !File.Exists(_lastBuiltOutput))
         {
-            ErrorMessage = "The installer file could not be found. Build it again or check the output path.";
+            ErrorMessage = "The installer file could not be found. Create it again or check the output path.";
             return;
         }
 
         try
         {
             Process.Start(new ProcessStartInfo(_lastBuiltOutput) { UseShellExecute = true });
-            BuildStep.PromptVisible = false;
-            BuildStep.OutcomeText = "The installer is starting. You can close RadeonClean once AMD Setup is running.";
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {
             ErrorMessage = ex.Message;
+            return;
         }
+
+        BuildStep.PromptVisible = false;
+        var cleanupNote = await FinishCleanupIfRequestedAsync();
+        BuildStep.OutcomeText = "The installer is starting. You can close RadeonClean once AMD Setup is running." + cleanupNote;
     }
 
     [RelayCommand]
-    private void KeepInstaller()
+    private async Task KeepInstallerAsync()
     {
         BuildStep.PromptVisible = false;
-        BuildStep.OutcomeText = "Saved. Nothing else to do: the installer stays where it is and you can close RadeonClean.";
+        var cleanupNote = await FinishCleanupIfRequestedAsync();
+        BuildStep.OutcomeText = "Created installer kept. Nothing else to do: the file stays where it is." + cleanupNote;
+    }
+
+    /// <summary>Runs the end-of-flow cleanup when the switch is on and returns a sentence for the outcome banner.</summary>
+    private async Task<string> FinishCleanupIfRequestedAsync()
+    {
+        var usage = CacheCleanup.Measure(_cacheRoot);
+        if (BuildStep.CleanupOnFinish && usage.Files > 0)
+        {
+            var preserve = BuildStep.SetupRunning ? _activeStageDirectory : null;
+            var result = await Task.Run(() => CacheCleanup.Clean(_cacheRoot, preserve));
+            RefreshCleanupInfo();
+            BuildStep.CleanupVisible = BuildStep.CanCleanup;
+            var cleaned = result.BytesFreed > 0
+                ? $" Cleaned up {InstallerBuilder.FormatBytes(result.BytesFreed)} of temporary files."
+                : string.Empty;
+            return cleaned + (preserve is not null ? " The active staging folder stays until AMD Setup finishes." : string.Empty);
+        }
+
+        RefreshCleanupInfo();
+        BuildStep.CleanupVisible = BuildStep.CanCleanup;
+        return BuildStep.CanCleanup
+            ? " Temporary files were kept; you can clean them up below."
+            : string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task CleanupNowAsync()
+    {
+        ErrorMessage = null;
+        var stillRunning = BuildStep.SetupRunning;
+        var preserve = stillRunning ? _activeStageDirectory : null;
+        var result = await Task.Run(() => CacheCleanup.Clean(_cacheRoot, preserve));
+        if (!stillRunning)
+        {
+            _activeStageDirectory = null;
+        }
+
+        RefreshCleanupInfo();
+        if (stillRunning)
+        {
+            BuildStep.CleanupVisible = true;
+            BuildStep.OutcomeText = result.BytesFreed > 0
+                ? $"Cleaned up {InstallerBuilder.FormatBytes(result.BytesFreed)} of temporary files. The active staging folder stays until AMD Setup finishes."
+                : "The active staging folder stays until AMD Setup finishes; there was nothing else to clean up.";
+        }
+        else
+        {
+            BuildStep.CleanupVisible = BuildStep.CanCleanup;
+            BuildStep.OutcomeText = result.BytesFreed > 0
+                ? $"Cleaned up {InstallerBuilder.FormatBytes(result.BytesFreed)} of temporary files."
+                : "Nothing to clean up.";
+        }
+    }
+
+    private void RefreshCleanupInfo()
+    {
+        var usage = CacheCleanup.Measure(_cacheRoot);
+        BuildStep.CanCleanup = usage.Files > 0;
+        BuildStep.CleanupSummary = usage.Files == 0
+            ? "No temporary files left in %LOCALAPPDATA%\\RadeonClean."
+            : $"{InstallerBuilder.FormatBytes(usage.Bytes)} of temporary files in %LOCALAPPDATA%\\RadeonClean: downloaded installers, unpacked driver files and staging folders. Your created installer file is not affected.";
+    }
+
+    private async Task WaitForSetupAndMaybeCleanAsync(Process process)
+    {
+        try
+        {
+            await process.WaitForExitAsync(_lifetime.Token);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException or ObjectDisposedException)
+        {
+            // Could not watch the process (for example access denied on an elevated child).
+            BuildStep.SetupRunning = false;
+            return;
+        }
+
+        await OnSetupExitedAsync();
+    }
+
+    private async Task OnSetupExitedAsync()
+    {
+        _activeSetupProcess = null;
+        _activeStageDirectory = null;
+        BuildStep.SetupRunning = false;
+        if (BuildStep.CleanupOnFinish)
+        {
+            var result = await Task.Run(() => CacheCleanup.Clean(_cacheRoot));
+            RefreshCleanupInfo();
+            BuildStep.CleanupVisible = BuildStep.CanCleanup;
+            BuildStep.OutcomeText = result.BytesFreed > 0
+                ? $"AMD Setup finished. Cleaned up {InstallerBuilder.FormatBytes(result.BytesFreed)} of temporary files."
+                : "AMD Setup finished. No temporary files were left to clean.";
+        }
+        else
+        {
+            RefreshCleanupInfo();
+            BuildStep.CleanupVisible = BuildStep.CanCleanup;
+            BuildStep.OutcomeText = $"AMD Setup finished. Temporary files were kept ({BuildStep.CleanupSummary})";
+        }
     }
 
     // ---- driver acquisition ----
@@ -549,8 +671,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             fileName = $"radeon-driver-{release.Version}.exe";
         }
 
-        var downloadsDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadeonClean", "downloads");
+        var downloadsDirectory = Path.Combine(_cacheRoot, "downloads");
         Directory.CreateDirectory(downloadsDirectory);
         var destination = Path.Combine(downloadsDirectory, fileName);
 
@@ -576,9 +697,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
                 var percent = p.Fraction is { } value ? $" {value:P0}" : string.Empty;
                 var total = p.TotalBytes is { } totalBytes ? $" of {InstallerBuilder.FormatBytes(totalBytes)}" : string.Empty;
-                StatusMessage = $"Downloading {release.DisplayName}…{percent} ({InstallerBuilder.FormatBytes(p.BytesReceived)}{total})";
+                var speed = p.BytesPerSecond > 1 ? $", {InstallerBuilder.FormatBytes((long)p.BytesPerSecond)}/s" : string.Empty;
+                StatusMessage = $"Downloading {release.DisplayName}…{percent} ({InstallerBuilder.FormatBytes(p.BytesReceived)}{total}{speed})";
             });
             await _downloader.DownloadAsync(uri, destination, release.Sha256, downloadProgress, _lifetime.Token);
+        }
+        else
+        {
+            StatusMessage = $"Using existing download ({InstallerBuilder.FormatBytes(existingLength)})…";
         }
 
         EnsureLooksLikeExecutable(destination);
@@ -618,9 +744,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             safeName = safeName[..80];
         }
 
-        var extractRoot = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "RadeonClean", "extract", $"{safeName}-{info.Length:x}");
+        var extractRoot = Path.Combine(_cacheRoot, "extract", $"{safeName}-{info.Length:x}");
 
         if (Directory.Exists(extractRoot) && Directory.EnumerateFiles(extractRoot).Any())
         {
@@ -748,8 +872,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? "Removing: nothing"
             : "Removing: " + string.Join(", ", orderedTitles.Where(t => excluded.Contains(t.Id)).Select(t => t.Title));
         BuildStep.TweaksSummary = plan.EnabledTweaks.Count == 0
-            ? "Tweaks: none selected"
-            : "Tweaks: " + string.Join(", ", plan.EnabledTweaks.Select(t => t.Title));
+            ? "Tweaks: none (all AMD background tasks kept)"
+            : "Tweaks turned off: " + string.Join(", ", plan.EnabledTweaks.Select(t => t.Title));
         NotifyCommandStates();
     }
 

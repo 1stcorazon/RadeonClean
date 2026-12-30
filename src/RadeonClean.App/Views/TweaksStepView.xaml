@@ -13,7 +13,7 @@
         <StackPanel Grid.Row="0">
             <TextBlock Style="{StaticResource SectionTitle}" Text="Tweaks" />
             <TextBlock Style="{StaticResource SubtitleText}"
-                       Text="All tweaks are off by default. Turn on the ones you want: 'Recommended to turn on' marks the safe picks." />
+                       Text="On keeps the task, Off disables it in the installer. All tasks start On; 'Safe to turn off' marks the ones you can turn off without side effects." />
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -40,11 +40,11 @@
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                                             <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Background="{DynamicResource SuccessBgBrush}"
                                                     Visibility="{Binding Recommended, Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="Recommended to turn on" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                                                <TextBlock Text="Safe to turn off" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
                                             </Border>
                                             <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Background="{DynamicResource AccentSoftBrush}"
                                                     Visibility="{Binding Recommended, Converter={StaticResource InverseBoolToVisibility}}">
-                                                <TextBlock Text="Only if needed" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
+                                                <TextBlock Text="Only turn off if needed" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                                             </Border>
                                             <Border Style="{StaticResource Badge}" Margin="6,0,0,0">
                                                 <TextBlock Text="{Binding Group}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
@@ -55,11 +55,11 @@
                                         <TextBlock Text="{Binding ActionNote}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,4,0,0" />
                                     </StackPanel>
 
-                                    <!-- WinUI ToggleSwitch on the right (On = tweak applied) -->
+                                    <!-- WinUI ToggleSwitch on the right (On = keep the task, Off = disable it in the installer) -->
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="14,0,0,0">
-                                        <TextBlock Text="{Binding IsEnabled, Converter={StaticResource OnOffConverter}}" Width="26" TextAlignment="Right"
+                                        <TextBlock Text="{Binding IsKept, Converter={StaticResource OnOffConverter}}" Width="26" TextAlignment="Right"
                                                    VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />
-                                        <ToggleButton Style="{StaticResource WinUISwitch}" IsChecked="{Binding IsEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                                        <ToggleButton Style="{StaticResource WinUISwitch}" IsChecked="{Binding IsKept, Mode=TwoWay}" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
                             </Border>

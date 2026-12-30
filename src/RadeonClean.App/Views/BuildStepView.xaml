@@ -8,7 +8,7 @@
         <StackPanel Margin="0,0,4,0">
             <TextBlock Style="{StaticResource SectionTitle}" Text="Build &amp; install" />
             <TextBlock Style="{StaticResource SubtitleText}"
-                       Text="Choose what RadeonClean should produce: a saved self-extracting installer, or the fast direct-run path that trims a staging folder and starts AMD Setup without repacking." />
+                       Text="Run AMD Setup straight from a trimmed staging folder (fast, default), or create one self-extracting installer file." />
 
             <!-- Plan summary -->
             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
@@ -33,7 +33,7 @@
                     </Border>
 
                     <!-- Output file -->
-                    <TextBlock Text="Output installer file (used when saving)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,14,0,4" />
+                    <TextBlock Text="Installer file path (used when creating an installer file)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,14,0,4" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -49,7 +49,7 @@
             <Border Style="{StaticResource ErrorBanner}" Margin="0,12,0,0"
                     Visibility="{Binding DataContext.SevenZipReady, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={StaticResource InverseBoolToVisibility}}">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" FontSize="12.5"
-                           Text="7-Zip tools were not found. Run scripts/fetch-7zip.ps1 in the repository (downloads unmodified 7zr.exe + 7zSD.sfx) and restart RadeonClean. Saving an installer needs them; 'Run installer when ready' does not." />
+                           Text="7-Zip tools were not found. Run scripts/fetch-7zip.ps1 in the repository (downloads unmodified 7zr.exe + 7zSD.sfx) and restart RadeonClean. Creating an installer file needs them; 'Run installer when ready' does not." />
             </Border>
 
             <!-- After building -->
@@ -57,16 +57,21 @@
                 <StackPanel>
                     <TextBlock Style="{StaticResource CardTitle}" Text="What should happen after building?" />
                     <UniformGrid Columns="2" Margin="0,10,0,0">
-                        <RadioButton Style="{StaticResource OptionCardRadio}" GroupName="BuildMode" IsChecked="{Binding IsSaveMode, Mode=TwoWay}" Margin="0,0,5,0">
+                        <RadioButton Style="{StaticResource OptionCardRadio}" GroupName="BuildMode" IsChecked="{Binding IsRunMode, Mode=TwoWay}" Margin="0,0,5,0">
                             <StackPanel>
-                                <TextBlock Text="Save installer file (.exe)" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
-                                <TextBlock Text="Repacks the kept files with fast 7-Zip compression into one self-extracting setup you can keep or share." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                <WrapPanel Orientation="Horizontal">
+                                    <TextBlock Text="Run installer when ready (fast)" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Background="{DynamicResource SuccessBgBrush}">
+                                        <TextBlock Text="Default" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                                    </Border>
+                                </WrapPanel>
+                                <TextBlock Text="Skips 7-Zip repacking: copies the kept files to a staging folder and starts AMD Setup from it right away." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
                             </StackPanel>
                         </RadioButton>
-                        <RadioButton Style="{StaticResource OptionCardRadio}" GroupName="BuildMode" IsChecked="{Binding IsRunMode, Mode=TwoWay}" Margin="5,0,0,0">
+                        <RadioButton Style="{StaticResource OptionCardRadio}" GroupName="BuildMode" IsChecked="{Binding IsSaveMode, Mode=TwoWay}" Margin="5,0,0,0">
                             <StackPanel>
-                                <TextBlock Text="Run installer when ready (fast)" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
-                                <TextBlock Text="Skips 7-Zip repacking entirely: copies the kept files to a staging folder and starts AMD Setup from it right away." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                <TextBlock Text="Create installer file" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="Repacks the kept files with fast 7-Zip compression into one self-extracting setup file. Afterwards you can run it or just keep the file." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
                             </StackPanel>
                         </RadioButton>
                     </UniformGrid>
@@ -99,17 +104,62 @@
                 </StackPanel>
             </Border>
 
-            <!-- Final question: run or keep -->
+            <!-- Final question for created installer files: run or keep (with cleanup switch, on by default) -->
             <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding PromptVisible, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CardTitle}" Text="What do you want to do now?" />
-                    <TextBlock Style="{StaticResource SubtitleText}" Margin="0,4,0,10" Text="The installer file is ready. Run it now, or just keep the saved file for later." />
+                    <TextBlock Style="{StaticResource SubtitleText}" Margin="0,4,0,10" Text="The installer file is ready. Run it now, or keep the file for later." />
+
+                    <Border Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="8" Padding="12,9" Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Clean up temporary files" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CleanupOnFinish, Converter={StaticResource OnOffConverter}}" Width="26" TextAlignment="Right"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />
+                                    <ToggleButton Style="{StaticResource WinUISwitch}" IsChecked="{Binding CleanupOnFinish, Mode=TwoWay}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding CleanupSummary}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,5,0,0" />
+                        </StackPanel>
+                    </Border>
+
                     <StackPanel Orientation="Horizontal">
                         <Button Content="Run installer now" Style="{StaticResource PrimaryButton}"
                                 Command="{Binding DataContext.RunInstallerCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
                         <Button Content="Just keep the file" Style="{StaticResource SecondaryButton}"
                                 Command="{Binding DataContext.KeepInstallerCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Margin="8,0,0,0" />
                     </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Cleanup card (shown for direct runs and whenever temporary files remain) -->
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding CleanupVisible, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="Clean up temporary files?" />
+                    <TextBlock Text="{Binding CleanupSummary}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,5,0,0" />
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                            <TextBlock Text="Clean up temporary files" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="The active staging folder is removed after AMD Setup finishes." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                       Visibility="{Binding SetupRunning, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                            <TextBlock Text="{Binding CleanupOnFinish, Converter={StaticResource OnOffConverter}}" Width="26" TextAlignment="Right"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />
+                            <ToggleButton Style="{StaticResource WinUISwitch}" IsChecked="{Binding CleanupOnFinish, Mode=TwoWay}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                    <Button Content="Clean up now" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                            Command="{Binding DataContext.CleanupNowCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
                 </StackPanel>
             </Border>
 
@@ -120,7 +170,7 @@
 
             <Border Style="{StaticResource InfoBanner}" Margin="0,12,0,0">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InfoTextBrush}" FontSize="12"
-                           Text="Direct runs are staged under %LOCALAPPDATA%\RadeonClean\stage and can be deleted after installation. Saved installers use fast 7-Zip compression (level 1) to keep build time, CPU and RAM low." />
+                           Text="Run installer when ready stages the trimmed files under %LOCALAPPDATA%\RadeonClean\stage and starts AMD Setup from there without 7-Zip compression. Created installer files use fast 7-Zip compression (level 1)." />
             </Border>
         </StackPanel>
     </ScrollViewer>

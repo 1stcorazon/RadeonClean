@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace RadeonClean.App.ViewModels;
 
-/// <summary>Step 4: summary, output path, build mode, progress and the final run/save prompt.</summary>
+/// <summary>Step 4: summary, output path, build mode, progress, the final run/keep prompt and cleanup.</summary>
 public sealed partial class BuildStepViewModel : ObservableObject
 {
     public ObservableCollection<string> Issues { get; } = [];
@@ -51,7 +51,7 @@ public sealed partial class BuildStepViewModel : ObservableObject
     [ObservableProperty]
     private string _resultSha256 = string.Empty;
 
-    /// <summary>True after a saved installer was built: asks the user to run it or keep the file.</summary>
+    /// <summary>True after an installer file was created: asks the user to run it or keep the file.</summary>
     [ObservableProperty]
     private bool _promptVisible;
 
@@ -61,11 +61,30 @@ public sealed partial class BuildStepViewModel : ObservableObject
     [ObservableProperty]
     private string? _lastOutputPath;
 
+    /// <summary>The fast direct-run path is the default; creating an installer file is opt-in.</summary>
     [ObservableProperty]
-    private bool _isSaveMode = true;
+    private bool _isSaveMode;
 
     [ObservableProperty]
-    private bool _isRunMode;
+    private bool _isRunMode = true;
+
+    /// <summary>Shows the cleanup card (direct runs right away, created installers after the prompt).</summary>
+    [ObservableProperty]
+    private bool _cleanupVisible;
+
+    /// <summary>Cleanup is enabled by default; the switch lets the user keep the cache instead.</summary>
+    [ObservableProperty]
+    private bool _cleanupOnFinish = true;
+
+    [ObservableProperty]
+    private string _cleanupSummary = string.Empty;
+
+    [ObservableProperty]
+    private bool _canCleanup;
+
+    /// <summary>True while a direct-run AMD Setup launched by RadeonClean is still running.</summary>
+    [ObservableProperty]
+    private bool _setupRunning;
 
     public bool HasPlanDetails => !string.IsNullOrWhiteSpace(KeptSummary);
 
@@ -96,7 +115,7 @@ public sealed partial class BuildStepViewModel : ObservableObject
     {
         var dialog = new SaveFileDialog
         {
-            Title = "Save the self-extracting installer as",
+            Title = "Create the self-extracting installer file as",
             Filter = "Executable (*.exe)|*.exe",
             FileName = string.IsNullOrWhiteSpace(OutputPath) ? "RadeonClean_AMD_Setup.exe" : Path.GetFileName(OutputPath),
             OverwritePrompt = true,
