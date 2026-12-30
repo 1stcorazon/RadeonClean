@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <mask id="stripes">
+      <rect width="256" height="256" fill="#000"/>
+      <g fill="#fff" stroke="#fff">
+        <rect x="38" y="50" width="32" height="154" stroke="none"/>
+        <path d="M54 66 H98 A32 32 0 0 1 98 130 H54" fill="none" stroke-width="32" stroke-linecap="butt"/>
+        <polygon points="88,138 118,138 146,204 116,204" stroke="none"/>
+        <path d="M 224.18 152.31 A 35 35 0 1 1 224.18 103.69" fill="none" stroke-width="28" stroke-linecap="butt"/>
+      </g>
+      <g>
+      <line x1="0" y1="140" x2="140" y2="0" stroke="#000" stroke-width="8"/>
+      <line x1="0" y1="186" x2="186" y2="0" stroke="#000" stroke-width="8"/>
+      <line x1="0" y1="232" x2="232" y2="0" stroke="#000" stroke-width="8"/>
+      <line x1="0" y1="278" x2="278" y2="0" stroke="#000" stroke-width="8"/>
+      <line x1="0" y1="324" x2="324" y2="0" stroke="#000" stroke-width="8"/>
+      <line x1="0" y1="370" x2="370" y2="0" stroke="#000" stroke-width="8"/>
+      <line x1="0" y1="416" x2="416" y2="0" stroke="#000" stroke-width="8"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="#ED1C24"/>
+  <rect width="256" height="256" rx="48" fill="#FFFFFF" mask="url(#stripes)"/>
+</svg>
