@@ -4,6 +4,8 @@
 Canvas: `256 x 256`, tile `rx="48"`. Each preview shows the mark large plus at 52, 36, 24 and
 16 px, and on a dark strip.
 
+**Chosen: 06 Open Bowl RC.** It now ships as the app icon (`src/RadeonClean.App/Assets/RadeonClean.ico`, `RadeonCleanLogo.png` and `RadeonCleanLogo.svg`).
+
 Contact sheets:
 
 - 1 to 12 (single letter / abstract): [preview 1 to 6](preview-01-06.png) | [preview 7 to 12](preview-07-12.png)

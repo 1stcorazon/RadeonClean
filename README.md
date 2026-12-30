@@ -41,7 +41,7 @@ Tested against **12 real AMD driver packages** (Adrenalin 24.12.1 through 26.12.
 
 - **WPF wizard (MVVM):** Driver → Components → Tweaks → Build & install, with live plan preview, validation and error reporting. The step bar uses Fluent icons instead of numbers: download (Driver), cube (Components), wrench (Tweaks) and rocket (Build & install).
 - **Windows 11 look (WinUI style), dark & light:** every surface, card, button, input, scrollbar and switch follows the Windows 11 (WinUI) palette and shapes with the red accent kept; dark is the default and a **moon / sun icon button** in the top bar switches the theme live (the title bar, rounded corners and Mica backdrop follow on Windows 11).
-- **Windows 11 style top bar with app icon:** a compact single-row top bar with the RadeonClean app icon aligned with the title, the status badge and the theme button. The same app icon is embedded in the exe so the title bar and taskbar show it too.
+- **Windows 11 style top bar with app icon:** a compact single-row top bar with the RadeonClean app icon aligned with the title, the status badge and the theme button. The mark is **Open Bowl RC**: a white R on an AMD red (`#ED1C24`) rounded square tile, with the bowl opening into a C. The same app icon is embedded in the exe so the title bar and taskbar show it too.
 - **WinUI switches instead of checkboxes:** Components and Tweaks use Windows 11 toggle switches with **On / Off** labels and the same meaning everywhere: **On keeps it, Off deletes/disables it**. For components, Off removes the part from the package; for tweaks, Off disables the matching AMD background task in the installer and On keeps the task as AMD ships it. All tweaks start **On** (kept) so nothing is disabled unless the user turns it off. Tweak badges say **Safe to turn off** for the verified picks and **Only turn off if needed** for the advanced helper-tasks tweak.
 - **Icons:** every component and tweak card has a Fluent UI System Icon on the left (Windows 11 style), and the Driver step uses icons for the detected GPU, the three driver sources, the best-match panel, the refresh and browse buttons and the info line. The manifest picks component/tweak icons with `"icon": "shield"` style names; unknown names fall back to a neutral cube.
 - **GPU detection:** lists display adapters from the Windows display class registry key and flags AMD adapters (PCI vendor `1002`).
@@ -126,7 +126,7 @@ RadeonClean/
 │  └─ RadeonClean.App/             net10.0-windows WPF app (CommunityToolkit.Mvvm)
 │     ├─ ViewModels/               MainViewModel + step view-models
 │     ├─ Views/                    DriverStepView, ComponentsStepView, TweaksStepView, BuildStepView
-│     ├─ Assets/                   RadeonClean.ico (exe, title bar, taskbar) + RadeonCleanLogo.png (top bar)
+│     ├─ Assets/                   RadeonClean.ico (exe, title bar, taskbar), RadeonCleanLogo.png / .svg (top bar, Open Bowl RC mark)
 │     ├─ Themes/                  Dark.xaml, Light.xaml (WinUI palette, red accent), Icons.xaml (Fluent UI icons)
 │     └─ App.xaml(.cs), MainWindow.xaml(.cs), Converters.cs, ThemeManager.cs
 ├─ tests/RadeonClean.Core.Tests/   xunit tests (unit tests + real 7-Zip integration + opt-in real-package layout test)
@@ -134,6 +134,7 @@ RadeonClean/
 ├─ third_party/7zip/               README only; binaries fetched by script and git-ignored
 ├─ third_party/fluentui-icons/     MIT license + note for the Fluent UI System Icons used in Icons.xaml
 ├─ scripts/                        fetch-7zip.ps1, make-demo-package.ps1
+├─ design/logo-proposals/          20 SVG logo proposals + preview sheets (chosen: 06 Open Bowl RC)
 ├─ .github/workflows/ci.yml        build + test on push/PR; self-contained win-x64 release on v* tags
 ├─ Directory.Build.props           nullable, warnings-as-errors, RollForward Major
 └─ LICENSE                         MIT
