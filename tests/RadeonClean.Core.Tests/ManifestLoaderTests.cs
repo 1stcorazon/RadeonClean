@@ -126,6 +126,41 @@ public class ManifestLoaderTests
     }
 
     [Fact]
+    public async Task PresetsReferencingUnknownOrRequiredComponentsAreRejected()
+    {
+        var ex = await Assert.ThrowsAsync<ManifestException>(() => ManifestLoader.LoadFromJsonAsync("""
+        {
+          "layout": "presets",
+          "components": [
+            { "id": "required-one", "title": "Required", "required": true, "paths": ["a"] },
+            { "id": "optional-one", "title": "Optional", "paths": ["b"] }
+          ],
+          "presets": [
+            { "id": "p1", "title": "P1", "default": true, "excludedComponentIds": ["required-one", "ghost"] },
+            { "id": "p2", "title": "P2", "default": true, "excludedComponentIds": ["optional-one"] },
+            { "id": "p1", "title": "dup" }
+          ]
+        }
+        """));
+        Assert.Contains(ex.Errors, e => e.Contains("cannot exclude required component 'required-one'", StringComparison.Ordinal));
+        Assert.Contains(ex.Errors, e => e.Contains("references unknown component 'ghost'", StringComparison.Ordinal));
+        Assert.Contains(ex.Errors, e => e.Contains("At most one preset", StringComparison.Ordinal));
+        Assert.Contains(ex.Errors, e => e.Contains("Duplicate preset id 'p1'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ScheduledTaskDisableTweakWithoutFilesIsRejected()
+    {
+        var ex = await Assert.ThrowsAsync<ManifestException>(() => ManifestLoader.LoadFromJsonAsync("""
+        {
+          "layout": "t",
+          "tweaks": [ { "id": "x", "title": "X", "action": "scheduledTaskDisable", "parameters": {} } ]
+        }
+        """));
+        Assert.Contains(ex.Errors, e => e.Contains("needs a non-empty 'files' parameter", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task UnsupportedSchemaVersionIsRejected()
     {
         var ex = await Assert.ThrowsAsync<ManifestException>(() =>

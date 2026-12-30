@@ -92,12 +92,21 @@ public sealed class InstallerBuilder(SevenZipRunner sevenZip)
                 () => PackageStager.Stage(inspection.RootPath, plan, stageDirectory, cancellationToken),
                 cancellationToken).ConfigureAwait(false);
             var patchResults = ManifestPatcher.Patch(stageDirectory, plan.ManifestFilters);
-            var patchedSummary = patchResults.Count == 0
-                ? string.Empty
-                : $" Updated {patchResults.Count} installer manifest file(s).";
+            var tweakResults = TweakApplier.Apply(stageDirectory, plan.EnabledTweaks);
+            var extras = string.Empty;
+            if (patchResults.Count > 0)
+            {
+                extras += $" Updated {patchResults.Count} installer manifest file(s).";
+            }
+
+            if (tweakResults.Count > 0)
+            {
+                extras += $" Applied {tweakResults.Count} tweak(s), {tweakResults.Sum(t => t.FilesModified)} file(s) modified.";
+            }
+
             progress?.Report(new BuildProgress(
                 BuildStage.Staging, 1,
-                $"Staged {staged.FilesCopied:N0} files ({FormatBytes(staged.BytesCopied)}).{patchedSummary}"));
+                $"Staged {staged.FilesCopied:N0} files ({FormatBytes(staged.BytesCopied)}).{extras}"));
 
             progress?.Report(new BuildProgress(BuildStage.Archiving, 0, "Creating 7z archive"));
             var archiveProgress = new Progress<double>(p =>

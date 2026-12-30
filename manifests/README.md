@@ -25,6 +25,7 @@ manifest's `detectAny` patterns, and uses the first one that matches.
       "id": "display-driver",          // lowercase [a-z0-9._-], unique
       "title": "Display Driver",
       "description": "Shown under the title in the UI",
+      "packageName": "Packages\\Drivers\\Display\\WT6A_INF", // original package/folder name, shown in parentheses
       "category": "Drivers",           // chip label: Drivers, Apps, Privacy, Other...
       "required": true,                // cannot be unticked
       "defaultIncluded": true,         // initial checkbox state for optional components
@@ -35,17 +36,26 @@ manifest's `detectAny` patterns, and uses the first one that matches.
       ]
     }
   ],
+  "presets": [
+    {
+      "id": "recommended",             // lowercase [a-z0-9._-], unique
+      "title": "Recommended",
+      "description": "Shown under the preset buttons",
+      "excludedComponentIds": ["uep-telemetry"], // everything else is included; required components are not allowed here
+      "default": true                  // applied automatically when the components step opens
+    }
+  ],
   "tweaks": [
     {
       "id": "disable-telemetry",
-      "title": "Disable telemetry",
+      "title": "Disable telemetry tasks",
       "description": "Shown under the title",
       "group": "Privacy",
       "recommended": true,
       "defaultEnabled": false,
-      "requiresAdmin": true,
-      "action": "notImplemented",      // notImplemented | registryValue | serviceDisable | scheduledTaskDisable | fileWrite
-      "parameters": {}
+      "requiresAdmin": false,
+      "action": "scheduledTaskDisable", // notImplemented | scheduledTaskDisable (others are reserved)
+      "parameters": { "files": "Config/AMDAUEPInstaller.xml;Config/InstallUEP.xml" }
     }
   ]
 }
@@ -81,12 +91,38 @@ Notes:
 - Filtering is best-effort: it removes references, but AMD's setup behaviour still has to be
   verified by installing the built package on a test machine.
 
+## Presets
+
+Presets are quick selections shown as pill buttons above the component list. A preset lists the
+components it excludes; every other component is included. Rules enforced by validation:
+
+- ids are unique lowercase identifiers and every referenced component must exist;
+- a preset may not exclude a `required` component (so the display driver and installer framework
+  always stay checked);
+- optional components that should be on by default (for example AMD Settings) are simply left
+  out of every preset's `excludedComponentIds`, so they stay checked but can still be unticked;
+- at most one preset may set `"default": true`; it is applied when the components step opens.
+
+Picking or changing any checkbox by hand clears the active preset selection.
+
+## Tweaks (build-time)
+
+`action: "scheduledTaskDisable"` is applied during the build to the staged copy of the package:
+for every file in the semicolon-separated `parameters.files` list, the task XML's
+`Task/Settings/Enabled` element is set to `false` (trigger-level `Enabled` elements are left
+alone). Missing files are skipped. The extracted source folder is never modified.
+
+All other actions (`notImplemented`, `registryValue`, `serviceDisable`, `fileWrite`) are shown in
+the UI and recorded in the build plan, but are not applied automatically yet.
+
 ## Validation
 
 `ManifestLoader` rejects a manifest with any of: unsupported `schemaVersion`, missing
-`layout`, invalid/duplicate component or tweak ids, missing titles, components without paths,
-invalid glob patterns, dependencies on unknown components, self-dependencies and dependency
-cycles. Invalid manifests are reported in the UI by file name.
+`layout`, invalid/duplicate component, tweak or preset ids, missing titles, components without
+paths, invalid glob patterns, dependencies on unknown components, self-dependencies and
+dependency cycles, presets that reference unknown or required components, more than one
+default preset, invalid `manifestFilters` entries, and `scheduledTaskDisable` tweaks without a
+`files` parameter. Invalid manifests are reported in the UI by file name.
 
 ## Adding a real Adrenalin layout (contributor checklist)
 

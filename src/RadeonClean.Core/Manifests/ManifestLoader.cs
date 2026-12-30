@@ -165,6 +165,53 @@ public static partial class ManifestLoader
             {
                 errors.Add($"Tweak '{tweak.Id}' needs a title.");
             }
+
+            if (tweak.Action == TweakActionKind.ScheduledTaskDisable &&
+                (!tweak.Parameters.TryGetValue("files", out var taskFiles) || string.IsNullOrWhiteSpace(taskFiles)))
+            {
+                errors.Add($"Tweak '{tweak.Id}' with action scheduledTaskDisable needs a non-empty 'files' parameter.");
+            }
+        }
+
+        var presetIds = new HashSet<string>(StringComparer.Ordinal);
+        var defaultPresetCount = 0;
+        foreach (var preset in manifest.Presets)
+        {
+            if (string.IsNullOrWhiteSpace(preset.Id) || !IdPattern().IsMatch(preset.Id))
+            {
+                errors.Add($"Preset id '{preset.Id}' is invalid (lowercase letters, digits, '.', '_' or '-' only).");
+            }
+            else if (!presetIds.Add(preset.Id))
+            {
+                errors.Add($"Duplicate preset id '{preset.Id}'.");
+            }
+
+            if (string.IsNullOrWhiteSpace(preset.Title))
+            {
+                errors.Add($"Preset '{preset.Id}' needs a title.");
+            }
+
+            if (preset.Default)
+            {
+                defaultPresetCount++;
+            }
+
+            foreach (var excludedId in preset.ExcludedComponentIds)
+            {
+                if (!components.TryGetValue(excludedId, out var component))
+                {
+                    errors.Add($"Preset '{preset.Id}' references unknown component '{excludedId}'.");
+                }
+                else if (component.Required)
+                {
+                    errors.Add($"Preset '{preset.Id}' cannot exclude required component '{excludedId}'.");
+                }
+            }
+        }
+
+        if (defaultPresetCount > 1)
+        {
+            errors.Add("At most one preset may be marked as default.");
         }
 
         return errors;

@@ -8,6 +8,7 @@
       "id": "display-driver",
       "title": "Display Driver",
       "description": "Core Radeon display driver files. Required for the GPU to function.",
+      "packageName": "Example\\Packages\\Drivers\\Display",
       "category": "Drivers",
       "required": true,
       "paths": ["Example/Packages/Drivers/Display"]
@@ -16,6 +17,7 @@
       "id": "hd-audio",
       "title": "HD Audio Driver",
       "description": "HDMI / DisplayPort audio driver.",
+      "packageName": "Example\\Packages\\Drivers\\Audio",
       "category": "Drivers",
       "paths": ["Example/Packages/Drivers/Audio"]
     },
@@ -23,6 +25,7 @@
       "id": "amd-software",
       "title": "AMD Software (Adrenalin UI)",
       "description": "The Radeon control center app and its background services.",
+      "packageName": "Example\\Packages\\Apps\\AMD Software",
       "category": "Apps",
       "paths": ["Example/Packages/Apps/AMD Software"]
     },
@@ -30,8 +33,30 @@
       "id": "telemetry",
       "title": "Telemetry & User Experience Program",
       "description": "Usage data collection components.",
+      "packageName": "Example\\Packages\\Apps\\Telemetry",
       "category": "Privacy",
       "paths": ["Example/Packages/Apps/Telemetry"]
+    }
+  ],
+  "presets": [
+    {
+      "id": "recommended",
+      "title": "Recommended",
+      "description": "Keeps the display driver, HD audio and AMD Software. Removes telemetry.",
+      "excludedComponentIds": ["telemetry"],
+      "default": true
+    },
+    {
+      "id": "full-debloat",
+      "title": "Full debloat",
+      "description": "Keeps only the display driver. Removes HD audio, AMD Software and telemetry.",
+      "excludedComponentIds": ["telemetry", "amd-software", "hd-audio"]
+    },
+    {
+      "id": "everything",
+      "title": "Everything kept",
+      "description": "Includes every component in the synthetic package.",
+      "excludedComponentIds": []
     }
   ],
   "tweaks": [

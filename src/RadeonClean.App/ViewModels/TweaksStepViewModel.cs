@@ -28,8 +28,13 @@ public sealed partial class TweakItemViewModel : ObservableObject
     public bool IsPlannedOnly => Definition.Action == TweakActionKind.NotImplemented;
 
     public string ActionNote => IsPlannedOnly
-        ? "Recorded in the build plan only. Automatic application lands with the first real Adrenalin manifest."
-        : $"Action: {Definition.Action}";
+        ? "Recorded in the build plan only. Automatic application lands with a future manifest update."
+        : Definition.Action switch
+        {
+            TweakActionKind.ScheduledTaskDisable =>
+                "Applied during build: the matching AMD scheduled-task XML files in the staged package are set to disabled.",
+            _ => $"Recorded in the build plan only (action: {Definition.Action}).",
+        };
 
     [ObservableProperty]
     private bool _isEnabled;

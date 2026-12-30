@@ -11,7 +11,8 @@
       "id": "installer-framework",
       "title": "AMD Installer Framework",
       "description": "AMD setup, install manager, config manifests and installer resources. Required to run the trimmed installer.",
-      "category": "Required",
+      "packageName": "Bin64, Config, Setup.exe",
+      "category": "Core",
       "required": true,
       "paths": ["Bin64", "Config", "Setup.exe"]
     },
@@ -19,6 +20,7 @@
       "id": "display-driver",
       "title": "Display Driver",
       "description": "Core Radeon display driver: INF, kernel driver, Vulkan, OpenCL, OpenGL and related graphics components. Required.",
+      "packageName": "Packages\\Drivers\\Display\\WT6A_INF",
       "category": "Drivers",
       "required": true,
       "paths": ["Packages/Drivers/Display"]
@@ -27,6 +29,7 @@
       "id": "audio-drivers",
       "title": "Audio Drivers",
       "description": "HDMI / DisplayPort audio, ACP audio coprocessor, SoundWire and I2S drivers. Untick if you use USB or dedicated audio.",
+      "packageName": "Packages\\Drivers\\Audio",
       "category": "Drivers",
       "paths": ["Packages/Drivers/Audio"],
       "manifestFilters": [
@@ -38,6 +41,7 @@
       "id": "npu-drivers",
       "title": "NPU Drivers (Ryzen AI)",
       "description": "Neural processing unit drivers for Ryzen AI laptops. Not used by desktop Radeon graphics cards. Unticking saves about 487 MB.",
+      "packageName": "Packages\\Drivers\\AMDNPUMCDM + AMDNPUWDF",
       "category": "Drivers",
       "paths": ["Packages/Drivers/AMDNPUMCDM", "Packages/Drivers/AMDNPUWDF"],
       "manifestFilters": [
@@ -48,6 +52,7 @@
       "id": "camera-isp-drivers",
       "title": "Camera / ISP Drivers",
       "description": "ISP bridge and camera sensor drivers for laptops with an AMD camera subsystem. Not needed on desktops.",
+      "packageName": "Packages\\Drivers\\AMDISP",
       "category": "Drivers",
       "paths": ["Packages/Drivers/AMDISP"],
       "manifestFilters": [
@@ -58,6 +63,7 @@
       "id": "usb-ucsi-driver",
       "title": "USB-C (UCSI) Driver",
       "description": "AMD Navi UCSI driver for USB Type-C connectivity (about 0.1 MB).",
+      "packageName": "Packages\\Drivers\\SBDrv\\AMDUCSI",
       "category": "Drivers",
       "paths": ["Packages/Drivers/SBDrv"],
       "manifestFilters": [
@@ -66,9 +72,10 @@
       ]
     },
     {
-      "id": "branding",
-      "title": "AMD Settings Branding",
-      "description": "Branding packages that register the Radeon Software name and icons for the installed driver.",
+      "id": "amd-settings",
+      "title": "AMD Settings",
+      "description": "AMD Settings branding packages (Branding64) that register the Radeon Software name and icons. Keep this checked if you use AMD Software; you can untick it if you do not.",
+      "packageName": "Packages\\Apps\\CNBranding + CCC2",
       "category": "Apps",
       "paths": ["Packages/Apps/CNBranding", "Packages/Apps/CCC2"],
       "manifestFilters": [
@@ -80,6 +87,7 @@
       "id": "vc-redist",
       "title": "Visual C++ 2022 Redistributable",
       "description": "Microsoft Visual C++ 2022 x64 runtime bundled with the driver. Safe to remove if the runtime is already installed.",
+      "packageName": "Packages\\Apps\\VC22RTx64\\vcredist_x64",
       "category": "Apps",
       "paths": ["Packages/Apps/VC22RTx64"],
       "manifestFilters": [
@@ -92,6 +100,7 @@
       "id": "ryzen-master-sdk",
       "title": "Ryzen Master SDK",
       "description": "CPU monitoring SDK, installed only on supported AMD Ryzen processors. Safe to remove if you do not use Ryzen Master.",
+      "packageName": "Packages\\Apps\\RyzenMasterSDK",
       "category": "Apps",
       "paths": ["Packages/Apps/RyzenMasterSDK"],
       "manifestFilters": [
@@ -103,6 +112,7 @@
       "id": "uep-telemetry",
       "title": "AMD User Experience Program",
       "description": "Optional usage data collection program (AUEP64). Off by default.",
+      "packageName": "Packages\\Apps\\AUEP64",
       "category": "Privacy",
       "defaultIncluded": false,
       "paths": ["Packages/Apps/AUEP64"],
@@ -112,5 +122,71 @@
       ]
     }
   ],
-  "tweaks": []
+  "presets": [
+    {
+      "id": "recommended",
+      "title": "Recommended",
+      "description": "Keeps the display driver, AMD Settings, audio and support components. Removes telemetry, NPU (Ryzen AI) drivers and camera/ISP drivers.",
+      "excludedComponentIds": ["uep-telemetry", "npu-drivers", "camera-isp-drivers"],
+      "default": true
+    },
+    {
+      "id": "full-debloat",
+      "title": "Full debloat",
+      "description": "Keeps only the installer framework, display driver and AMD Settings. Also removes audio, USB-C, Visual C++ redistributable, Ryzen Master SDK, NPU, camera/ISP and telemetry.",
+      "excludedComponentIds": ["uep-telemetry", "npu-drivers", "camera-isp-drivers", "audio-drivers", "usb-ucsi-driver", "vc-redist", "ryzen-master-sdk"]
+    },
+    {
+      "id": "everything",
+      "title": "Everything kept",
+      "description": "Includes every component in the package. Nothing is removed from the selection.",
+      "excludedComponentIds": []
+    }
+  ],
+  "tweaks": [
+    {
+      "id": "disable-amd-auto-update-tasks",
+      "title": "Disable AMD auto-update background tasks",
+      "description": "Sets the AMD Updater, AMD COMPUTE and AMD RELAUNCHER scheduled tasks to disabled in the installer so they do not run after installation.",
+      "group": "Background tasks",
+      "recommended": true,
+      "defaultEnabled": true,
+      "requiresAdmin": false,
+      "action": "scheduledTaskDisable",
+      "parameters": { "files": "Config/AMDUpdater.xml;Config/AMDCOMPUTE.xml;Config/AMDRELAUNCHER.xml" }
+    },
+    {
+      "id": "disable-uep-tasks",
+      "title": "Disable User Experience Program tasks",
+      "description": "Disables the AMDInstallLauncher and AMDInstallUEP scheduled tasks that install the User Experience Program after setup.",
+      "group": "Privacy",
+      "recommended": true,
+      "defaultEnabled": true,
+      "requiresAdmin": false,
+      "action": "scheduledTaskDisable",
+      "parameters": { "files": "Config/AMDAUEPInstaller.xml;Config/InstallUEP.xml" }
+    },
+    {
+      "id": "disable-amd-link-tasks",
+      "title": "Disable AMD Link tasks",
+      "description": "Disables the AMD Link Driver and ModifyLinkUpdate scheduled tasks. AMD Link is discontinued, so these tasks are not needed.",
+      "group": "Background tasks",
+      "recommended": true,
+      "defaultEnabled": true,
+      "requiresAdmin": false,
+      "action": "scheduledTaskDisable",
+      "parameters": { "files": "Config/AMDLinkDriverUpdate.xml;Config/ModifyLinkUpdate.xml" }
+    },
+    {
+      "id": "disable-helper-tasks",
+      "title": "Disable remaining AMD helper tasks",
+      "description": "Also disables EnableWindowsDriverSearch, AMDScoSupportTypeUpdate and AMDUWPLauncher. Leave this off unless you want no AMD background tasks at all; AMD Software launch behaviour is untested with this enabled.",
+      "group": "Background tasks",
+      "recommended": false,
+      "defaultEnabled": false,
+      "requiresAdmin": false,
+      "action": "scheduledTaskDisable",
+      "parameters": { "files": "Config/EnableWindowsDriverSearch.xml;Config/AMDScoSupportTypeUpdate.xml;Config/AMDUWPLauncher.xml" }
+    }
+  ]
 }

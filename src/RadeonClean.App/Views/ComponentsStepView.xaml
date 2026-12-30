@@ -23,6 +23,31 @@
                     <TextBlock Text="{Binding TotalSummary}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
                 </StackPanel>
             </Border>
+
+            <!-- Presets -->
+            <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,8,0,0" Visibility="{Binding HasPresets, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <WrapPanel Orientation="Horizontal">
+                        <TextBlock Text="Quick presets:" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />
+                        <ItemsControl ItemsSource="{Binding Presets}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource PresetButton}" Content="{Binding Title}" ToolTip="{Binding Description}" Margin="0,2,6,2"
+                                            Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                            CommandParameter="{Binding}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding ActivePresetDescription}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding HasActivePresetDescription, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -39,15 +64,18 @@
                                 <CheckBox Grid.Column="0" IsChecked="{Binding IsIncluded, Mode=TwoWay}" IsEnabled="{Binding CanToggle}"
                                           VerticalAlignment="Center" Margin="0,0,12,0" />
                                 <StackPanel Grid.Column="1">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <WrapPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding PackageNameDisplay}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   Visibility="{Binding HasPackageName, Converter={StaticResource BoolToVisibility}}" />
                                         <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Visibility="{Binding IsRequired, Converter={StaticResource BoolToVisibility}}">
                                             <TextBlock Text="Required" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </Border>
                                         <Border Style="{StaticResource Badge}" Margin="6,0,0,0">
                                             <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </Border>
-                                    </StackPanel>
+                                    </WrapPanel>
                                     <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,4,0,0"
                                                Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}" />
                                     <TextBlock Text="{Binding DependencyNote}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" Margin="0,4,0,0"

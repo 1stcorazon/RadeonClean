@@ -1,7 +1,9 @@
+using System.Xml.Linq;
 using RadeonClean.Core.Inspection;
 using RadeonClean.Core.Manifests;
 using RadeonClean.Core.Models;
 using RadeonClean.Core.Planning;
+using RadeonClean.Core.Staging;
 
 namespace RadeonClean.Core.Tests;
 
@@ -40,13 +42,30 @@ public class RealPackageLayoutTests
         Assert.Equal(0, inspection.UnmatchedFiles);
         Assert.All(inspection.Components, c =>
             Assert.True(c.FileCount > 0, $"Component '{c.Definition.Id}' matched no files in {packageDir}."));
+        Assert.All(manifest.Components, c =>
+            Assert.False(string.IsNullOrWhiteSpace(c.PackageName), $"Component '{c.Id}' needs a packageName."));
 
-        // Typical desktop slimming selection: drop NPU, camera, telemetry, Ryzen SDK, VC++ and branding.
+        // Presets: the display driver is required, AMD Settings is kept by every preset but stays optional.
+        var settingsComponent = manifest.Components.Single(c => c.Id == "amd-settings");
+        Assert.False(settingsComponent.Required);
+        Assert.All(manifest.Presets, p => Assert.DoesNotContain("amd-settings", p.ExcludedComponentIds));
+        var recommended = manifest.Presets.Single(p => p.Default);
+        Assert.Equal("recommended", recommended.Id);
+        Assert.DoesNotContain("display-driver", recommended.ExcludedComponentIds);
+        var fullDebloat = manifest.Presets.Single(p => p.Id == "full-debloat");
+        var optionalKeptByFullDebloat = manifest.Components
+            .Where(c => !c.Required)
+            .Select(c => c.Id)
+            .Where(id => !fullDebloat.ExcludedComponentIds.Contains(id))
+            .ToArray();
+        Assert.Equal(["amd-settings"], optionalKeptByFullDebloat);
+
+        // Typical desktop slimming selection: drop NPU, camera, telemetry, Ryzen SDK, VC++ and settings.
         var selection = new ComponentSelection
         {
             ExcludedComponentIds = new HashSet<string>
             {
-                "npu-drivers", "camera-isp-drivers", "uep-telemetry", "ryzen-master-sdk", "vc-redist", "branding",
+                "npu-drivers", "camera-isp-drivers", "uep-telemetry", "ryzen-master-sdk", "vc-redist", "amd-settings",
             },
         };
         var result = new BuildPlanner().Plan(inspection, selection);
@@ -63,5 +82,40 @@ public class RealPackageLayoutTests
             ExcludedComponentIds = new HashSet<string>(["display-driver"]),
         });
         Assert.False(invalid.Succeeded);
+
+        // Tweaks: every referenced task XML exists, and applying the default tweaks to a copy
+        // disables Settings/Enabled while leaving trigger Enabled values alone.
+        Assert.NotEmpty(manifest.Tweaks);
+        Assert.All(manifest.Tweaks, t => Assert.Equal(TweakActionKind.ScheduledTaskDisable, t.Action));
+        using var configCopy = new TempDir();
+        foreach (var relative in manifest.Tweaks.SelectMany(t => t.Parameters["files"].Split(';', StringSplitOptions.RemoveEmptyEntries)))
+        {
+            var normalized = relative.Replace('\\', '/').Trim();
+            var source = Path.Combine(packageDir, normalized.Replace('/', Path.DirectorySeparatorChar));
+            Assert.True(File.Exists(source), $"Missing task file referenced by a tweak: {normalized}");
+            var target = Path.Combine(configCopy.Path, normalized.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(source, target, overwrite: true);
+        }
+
+        var defaultTweaks = manifest.Tweaks.Where(t => t.DefaultEnabled).ToArray();
+        Assert.NotEmpty(defaultTweaks);
+        var applied = TweakApplier.Apply(configCopy.Path, defaultTweaks);
+        Assert.Equal(defaultTweaks.Length, applied.Count);
+        Assert.All(applied, r => Assert.True(r.FilesModified > 0, $"Tweak '{r.TweakId}' modified no files."));
+        foreach (var relative in defaultTweaks.SelectMany(t => t.Parameters["files"].Split(';', StringSplitOptions.RemoveEmptyEntries)))
+        {
+            var document = XDocument.Load(Path.Combine(configCopy.Path, relative.Replace('\\', '/').Trim().Replace('/', Path.DirectorySeparatorChar)));
+            var settings = document.Root!.Elements().Single(e => e.Name.LocalName == "Settings");
+            var enabled = settings.Elements().Single(e => e.Name.LocalName == "Enabled");
+            Assert.Equal("false", enabled.Value.Trim());
+            var triggerEnabledValues = document.Root.Elements()
+                .Where(e => e.Name.LocalName == "Triggers")
+                .SelectMany(e => e.Descendants())
+                .Where(e => e.Name.LocalName == "Enabled")
+                .Select(e => e.Value.Trim())
+                .ToArray();
+            Assert.All(triggerEnabledValues, v => Assert.Equal("true", v));
+        }
     }
 }

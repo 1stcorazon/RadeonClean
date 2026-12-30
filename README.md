@@ -17,18 +17,20 @@ Next up: validating trimmed installs on real hardware and wiring the online driv
 - **GPU detection:** lists display adapters from the Windows display class registry key and flags AMD adapters (PCI vendor `1002`).
 - **Local package source:** pick an already-extracted driver package folder, or an installer `.exe` (unpacked with 7-Zip).
 - **Manifest-driven inspection:** `manifests/*.json` describe each package layout: required/optional components, path globs, dependencies, tweaks. Unmatched files are always kept.
-- **Real Adrenalin manifest (`adrenalin-2026`):** maps the combined installer layout, tested with Adrenalin 26.12.1. Installer framework and display driver are required; audio, NPU (Ryzen AI), camera/ISP, USB-C, branding, Visual C++ redistributable, Ryzen Master SDK and the User Experience Program are optional.
+- **Real Adrenalin manifest (`adrenalin-2026`):** maps the combined installer layout, tested with Adrenalin 26.12.1. Installer framework and display driver are required; audio, NPU (Ryzen AI), camera/ISP, USB-C, AMD Settings (branding), Visual C++ redistributable, Ryzen Master SDK and the User Experience Program are optional. Every component shows its original package/folder name in parentheses next to the friendly title.
+- **Presets:** quick-selection pills above the component list: **Recommended** (default; drops telemetry, NPU and camera/ISP drivers, keeps AMD Settings), **Full debloat** (keeps only installer framework, display driver and AMD Settings) and **Everything kept**. Presets only set the checkboxes: the display driver is locked on, AMD Settings stays checked by default in every preset but can be unticked.
 - **Vendor manifest filtering:** when a component is excluded, its entries are also stripped from AMD's JSON manifests (`Config/InstallManifest.json`, `InstallLegacy.json`, `cccmanifest_64.json`) in the staged copy, so the vendor installer no longer references removed files.
+- **Build-time tweaks:** real tweaks that rewrite AMD's scheduled-task XML files in the staged package (`scheduledTaskDisable`): auto-update tasks, User Experience Program tasks and AMD Link tasks are recommended and on by default; the remaining helper tasks are off by default.
 - **Plan validation:** required components can't be removed, missing dependencies are reported, unknown ids rejected.
-- **Staging + repacking:** copies only kept files, creates a `.7z` with `7zr.exe` and wraps it with the `7zSD.sfx` installer module into a single setup `.exe`, with SHA-256 of the output.
+- **Staging + repacking:** copies only kept files, applies manifest filters and tweaks to the staged copy, creates a `.7z` with `7zr.exe` and wraps it with the `7zSD.sfx` installer module into a single setup `.exe`, with SHA-256 of the output.
 - **Resumable downloader** (`DriverDownloader`): HTTP Range resume, progress, SHA-256 verification, skip-if-already-verified.
-- **64 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, and an opt-in real-package layout test via `RADEONCLEAN_PACKAGE_DIR`).
+- **72 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, and an opt-in real-package layout test via `RADEONCLEAN_PACKAGE_DIR`).
 
 **Next milestones**
 
 1. **Real-world install validation:** build a trimmed package for Adrenalin 26.12.1 and verify it installs cleanly in a VM snapshot; adjust the manifest if AMD's setup expects removed packages.
 2. **Online driver catalog:** wire `IDriverCatalog` to AMD's driver listing, match the detected GPU, offer WHQL/Optional versions, download + verify.
-3. **Tweak appliers:** post-install registry / service / scheduled-task actions (the manifest schema and build plan already carry tweak selections).
+3. **More tweak actions:** post-install registry and service actions next to the build-time scheduled-task tweaks (the manifest schema and build plan already carry tweak selections).
 4. **Install monitor:** launch the built installer and watch AMD's `Setup.exe` like NVCleanstall does.
 5. **Polish:** app icon, screenshots, code signing (SignPath / cert) for SmartScreen reputation.
 
@@ -67,7 +69,7 @@ RadeonClean/
 │  │  ├─ Manifests/                ManifestLoader + validation (ids, deps, cycles, patterns, manifest filters)
 │  │  ├─ Inspection/               PackageInspector (first-match ownership, unmatched files kept)
 │  │  ├─ Planning/                 BuildPlanner (required/dependency/unknown checks, totals, filters)
-│  │  ├─ Staging/                  PackageStager (copy kept files only) + ManifestPatcher (strip vendor manifest entries)
+│  │  ├─ Staging/                  PackageStager (copy kept files), ManifestPatcher (strip vendor manifest entries), TweakApplier (task XML tweaks)
 │  │  ├─ Packaging/                SevenZipRunner, ProcessRunner, SfxConfig, SfxPackageWriter, InstallerBuilder
 │  │  ├─ Download/                 DriverDownloader (resume + SHA-256)
 │  │  ├─ Catalog/                  IDriverCatalog + JsonDriverCatalog
@@ -93,6 +95,7 @@ source folder or installer.exe
   → PackageInspector (manifest DetectAny + component globs)
   → BuildPlanner (validate selection, compute removals + manifest filters)
   → PackageStager (copy kept files to temp) → ManifestPatcher (strip removed vendor manifest entries)
+  → TweakApplier (scheduled-task XML tweaks on the staged copy)
   → SevenZipRunner.CreateArchiveAsync (7zr.exe, .7z)
   → SfxPackageWriter ([7zSD.sfx][UTF-8 config][archive.7z]) → output setup .exe + SHA-256
 ```

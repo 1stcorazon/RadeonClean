@@ -24,6 +24,21 @@ public sealed record ComponentManifest
     public IReadOnlyList<ComponentDefinition> Components { get; init; } = [];
 
     public IReadOnlyList<TweakDefinition> Tweaks { get; init; } = [];
+
+    /// <summary>Predefined component selections offered in the UI (for example Recommended, Full debloat).</summary>
+    public IReadOnlyList<PresetDefinition> Presets { get; init; } = [];
+}
+
+/// <summary>A named selection: the listed components are excluded, everything else is included.</summary>
+public sealed record PresetDefinition
+{
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Description { get; init; } = "";
+    public IReadOnlyList<string> ExcludedComponentIds { get; init; } = [];
+
+    /// <summary>When true this preset is applied automatically when the components step opens.</summary>
+    public bool Default { get; init; }
 }
 
 /// <summary>A group of files/folders that the user may remove from the package.</summary>
@@ -32,6 +47,10 @@ public sealed record ComponentDefinition
     public string Id { get; init; } = "";
     public string Title { get; init; } = "";
     public string Description { get; init; } = "";
+
+    /// <summary>Original package/folder name shown in parentheses next to the friendly title.</summary>
+    public string PackageName { get; init; } = "";
+
     public string Category { get; init; } = "Other";
 
     /// <summary>Required components cannot be excluded and are kept in every build.</summary>
