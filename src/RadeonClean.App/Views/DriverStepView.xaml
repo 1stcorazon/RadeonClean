@@ -8,7 +8,7 @@
         <StackPanel Margin="0,0,4,0">
             <TextBlock Style="{StaticResource SectionTitle}" Text="Choose what to slim" />
             <TextBlock Style="{StaticResource SubtitleText}"
-                       Text="Point RadeonClean at an extracted AMD Adrenalin driver package — or at the installer .exe and let 7-Zip unpack it." />
+                       Text="Point RadeonClean at an extracted AMD Adrenalin driver package, or at the installer .exe and let 7-Zip unpack it." />
 
             <!-- Detected hardware -->
             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
@@ -67,7 +67,7 @@
             <!-- Next milestone note -->
             <Border Style="{StaticResource InfoBanner}" Margin="0,12,0,0">
                 <StackPanel>
-                    <TextBlock Text="Online driver catalog — next milestone" FontWeight="SemiBold" Foreground="{DynamicResource InfoTextBrush}" />
+                    <TextBlock Text="Online driver catalog: next milestone" FontWeight="SemiBold" Foreground="{DynamicResource InfoTextBrush}" />
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InfoTextBrush}" FontSize="12.5" Margin="0,3,0,0"
                                Text="Automatic AMD driver listing, resumable download and SHA-256 verification already exist in RadeonClean.Core (IDriverCatalog, DriverDownloader). Wiring them to AMD's catalog comes next." />
                 </StackPanel>

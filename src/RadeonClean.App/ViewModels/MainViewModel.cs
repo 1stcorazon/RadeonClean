@@ -61,7 +61,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             new StepIndicator(4, "Build & install"),
         ];
         SevenZipStatus = sevenZip is null
-            ? "7-Zip tools missing — run scripts/fetch-7zip.ps1"
+            ? "7-Zip tools missing: run scripts/fetch-7zip.ps1"
             : "7-Zip tools ready";
 
         ComponentsStep.SelectionChanged += (_, _) => RefreshPlanPreview();
@@ -337,7 +337,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             {
                 ErrorMessage = manifestErrors.Count > 0
                     ? "Manifest errors: " + string.Join(" | ", manifestErrors)
-                    : $"No layout manifests found in \"{_manifestsDirectory}\". Add a manifest JSON — see manifests/README.md.";
+                    : $"No layout manifests found in \"{_manifestsDirectory}\". Add a manifest JSON (see manifests/README.md).";
                 return;
             }
 

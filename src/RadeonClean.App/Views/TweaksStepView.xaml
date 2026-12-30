@@ -53,7 +53,7 @@
                     <StackPanel>
                         <TextBlock Text="No tweaks in this manifest yet" FontWeight="SemiBold" FontSize="13.5" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
                         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,6,0,0" TextAlignment="Center"
-                                   Text="Tweaks are data-driven: the matched layout manifest didn't declare any. Continue to build — or add tweak definitions to the manifest JSON." />
+                                   Text="Tweaks are data-driven: the matched layout manifest didn't declare any. Continue to build, or add tweak definitions to the manifest JSON." />
                     </StackPanel>
                 </Border>
             </StackPanel>

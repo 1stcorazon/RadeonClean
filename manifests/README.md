@@ -1,7 +1,7 @@
 # Layout manifests
 
 RadeonClean is data-driven: it knows nothing hard-coded about AMD's installer layout.
-Each **manifest** describes one extracted driver package layout — which components can be
+Each **manifest** describes one extracted driver package layout: which components can be
 removed and which tweaks are offered. The app scans every `*.json` in this folder (copied
 next to `RadeonClean.exe` as `manifests\`), inspects the selected package folder against each
 manifest's `detectAny` patterns, and uses the first one that matches.
@@ -54,7 +54,7 @@ manifest's `detectAny` patterns, and uses the first one that matches.
   (`Packages/Apps/Telemetry` → `Packages/Apps/Telemetry/x.exe`).
 - **Ownership is first-match:** the first component (in manifest order) whose pattern matches
   a file owns it. Keep component rules non-overlapping and specific ones first.
-- Files that match **no** component are *unmatched* — they are counted in the UI, always
+- Files that match **no** component are *unmatched*: they are counted in the UI, always
   kept, and never deleted. When unsure, do not add a rule.
 
 ## Validation
@@ -77,6 +77,6 @@ cycles. Invalid manifests are reported in the UI by file name.
    that layout.
 5. Test against at least two driver versions of that layout with
    `dotnet test tests/RadeonClean.Core.Tests` (fixture tests) and by running the app.
-6. **Never** point rules at `*.sys` / `*.inf` driver payloads to "tweak" them — driver
+6. **Never** point rules at `*.sys` / `*.inf` driver payloads to "tweak" them: driver
    binaries are signed and must stay untouched. Tweaks describe installer-level or
    post-install settings only.

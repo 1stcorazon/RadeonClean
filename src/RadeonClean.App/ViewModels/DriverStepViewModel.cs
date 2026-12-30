@@ -31,7 +31,7 @@ public sealed partial class DriverStepViewModel : ObservableObject
 
     public string GpuSectionNote => AmdGpuCount > 0
         ? $"{AmdGpuCount} AMD display adapter(s) detected."
-        : "No AMD display adapter detected — you can still prepare a package for another machine.";
+        : "No AMD display adapter detected. You can still prepare a package for another machine.";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSource))]
@@ -48,7 +48,7 @@ public sealed partial class DriverStepViewModel : ObservableObject
         HasSource ? Path.GetFileName(SourcePath!.TrimEnd('\\', '/')) : string.Empty;
 
     public string SourceKindLabel => SourceIsInstaller
-        ? "Installer (.exe) — will be unpacked with 7-Zip"
+        ? "Installer (.exe): will be unpacked with 7-Zip"
         : "Already-extracted package folder";
 
     [RelayCommand]

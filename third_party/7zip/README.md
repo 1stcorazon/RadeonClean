@@ -10,8 +10,8 @@ It downloads and places two unmodified files here:
 
 | File | Purpose | Source | License |
 |---|---|---|---|
-| `7zr.exe` | Creates `.7z` archives and unpacks installer `.exe` packages | <https://www.7-zip.org/a/7zr.exe> | 7-Zip — GNU LGPL 2.1+ |
-| `7zSD.sfx` | Installer SFX module prepended to the archive (`7zSD.sfx + config + archive.7z`) | LZMA SDK package linked from <https://www.7-zip.org/sdk.html> (`bin\7zSD.sfx`) | LZMA SDK — public domain |
+| `7zr.exe` | Creates `.7z` archives and unpacks installer `.exe` packages | <https://www.7-zip.org/a/7zr.exe> | 7-Zip (GNU LGPL 2.1+) |
+| `7zSD.sfx` | Installer SFX module prepended to the archive (`7zSD.sfx + config + archive.7z`) | LZMA SDK package linked from <https://www.7-zip.org/sdk.html> (`bin\7zSD.sfx`) | LZMA SDK (public domain) |
 
 Both files are redistributed unmodified. If you build a release, keep them alongside the app
 (`third_party\7zip\`) and include 7-Zip's license text (<https://www.7-zip.org/license.txt>).

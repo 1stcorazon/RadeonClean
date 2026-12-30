@@ -28,7 +28,7 @@ public sealed partial class TweakItemViewModel : ObservableObject
     public bool IsPlannedOnly => Definition.Action == TweakActionKind.NotImplemented;
 
     public string ActionNote => IsPlannedOnly
-        ? "Recorded in the build plan only — automatic application lands with the first real Adrenalin manifest."
+        ? "Recorded in the build plan only. Automatic application lands with the first real Adrenalin manifest."
         : $"Action: {Definition.Action}";
 
     [ObservableProperty]
