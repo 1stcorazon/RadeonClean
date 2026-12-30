@@ -99,6 +99,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         BuildStep.PropertyChanged += OnBuildStepPropertyChanged;
 
         RefreshPlanPreview();
+        RefreshPendingRebootWarning();
         _ = DriverStep.LoadCatalogAsync();
     }
 
@@ -144,6 +145,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _planPreview = string.Empty;
+
+    /// <summary>Warns when Windows has a pending update/restart, which makes AMD Setup fail with Error 206.</summary>
+    [ObservableProperty]
+    private bool _hasPendingRebootWarning;
+
+    [ObservableProperty]
+    private string _pendingRebootWarning = string.Empty;
 
     /// <summary>Starts in dark mode (the default); the header moon/sun button switches live.</summary>
     [ObservableProperty]
@@ -191,7 +199,21 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CurrentStepContent));
         OnPropertyChanged(nameof(IsLastStep));
         OnPropertyChanged(nameof(StepCounterText));
+        if (value == 3)
+        {
+            RefreshPendingRebootWarning();
+        }
+
         NotifyCommandStates();
+    }
+
+    private void RefreshPendingRebootWarning()
+    {
+        var pending = WindowsRebootState.IsPending();
+        HasPendingRebootWarning = pending;
+        PendingRebootWarning = pending
+            ? "Windows has a pending update or restart. AMD Setup will stop with Error 206 (\"pending Windows install or update\") until you restart Windows. Save your work, restart Windows, then run RadeonClean again."
+            : string.Empty;
     }
 
     partial void OnIsBusyChanged(bool value) => NotifyCommandStates();
@@ -293,6 +315,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         ErrorMessage = null;
+        RefreshPendingRebootWarning();
         IsBusyProgressVisible = false;
         BuildStep.HasResult = false;
         BuildStep.PromptVisible = false;

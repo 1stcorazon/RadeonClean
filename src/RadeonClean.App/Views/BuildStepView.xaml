@@ -52,6 +52,13 @@
                            Text="7-Zip tools were not found. Run scripts/fetch-7zip.ps1 in the repository (downloads unmodified 7zr.exe + 7zSD.sfx) and restart RadeonClean. Creating an installer file needs them; 'Run installer when ready' does not." />
             </Border>
 
+            <!-- Pending Windows update / restart warning (AMD Setup would fail with Error 206) -->
+            <Border Style="{StaticResource ErrorBanner}" Margin="0,12,0,0"
+                    Visibility="{Binding DataContext.HasPendingRebootWarning, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding DataContext.PendingRebootWarning, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                           TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" FontSize="12.5" />
+            </Border>
+
             <!-- After building -->
             <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                 <StackPanel>
