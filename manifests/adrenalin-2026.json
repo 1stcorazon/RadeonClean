@@ -126,8 +126,8 @@
     {
       "id": "recommended",
       "title": "Recommended",
-      "description": "Keeps the display driver, AMD Settings, audio and support components. Removes telemetry, NPU (Ryzen AI) drivers and camera/ISP drivers.",
-      "excludedComponentIds": ["uep-telemetry", "npu-drivers", "camera-isp-drivers"],
+      "description": "Keeps the display driver, AMD Settings, audio and support components. Removes telemetry, NPU (Ryzen AI) drivers, camera/ISP drivers and the Ryzen Master SDK.",
+      "excludedComponentIds": ["uep-telemetry", "npu-drivers", "camera-isp-drivers", "ryzen-master-sdk"],
       "default": true
     },
     {

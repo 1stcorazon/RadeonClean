@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace RadeonClean.App.ViewModels;
 
-/// <summary>Step 4: summary, output path, progress and result.</summary>
+/// <summary>Step 4: summary, output path, build mode, progress and the final run/save prompt.</summary>
 public sealed partial class BuildStepViewModel : ObservableObject
 {
     public ObservableCollection<string> Issues { get; } = [];
@@ -51,9 +51,45 @@ public sealed partial class BuildStepViewModel : ObservableObject
     [ObservableProperty]
     private string _resultSha256 = string.Empty;
 
+    /// <summary>True after a saved installer was built: asks the user to run it or keep the file.</summary>
+    [ObservableProperty]
+    private bool _promptVisible;
+
+    [ObservableProperty]
+    private string _outcomeText = string.Empty;
+
+    [ObservableProperty]
+    private string? _lastOutputPath;
+
+    [ObservableProperty]
+    private bool _isSaveMode = true;
+
+    [ObservableProperty]
+    private bool _isRunMode;
+
     public bool HasPlanDetails => !string.IsNullOrWhiteSpace(KeptSummary);
 
     partial void OnKeptSummaryChanged(string value) => OnPropertyChanged(nameof(HasPlanDetails));
+
+    public bool HasOutcome => !string.IsNullOrWhiteSpace(OutcomeText);
+
+    partial void OnOutcomeTextChanged(string value) => OnPropertyChanged(nameof(HasOutcome));
+
+    partial void OnIsSaveModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsRunMode = false;
+        }
+    }
+
+    partial void OnIsRunModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsSaveMode = false;
+        }
+    }
 
     [RelayCommand]
     private void BrowseOutput()
@@ -80,15 +116,16 @@ public sealed partial class BuildStepViewModel : ObservableObject
     [RelayCommand]
     private void OpenOutputFolder()
     {
+        var path = !string.IsNullOrWhiteSpace(LastOutputPath) ? LastOutputPath! : OutputPath;
         try
         {
-            if (!string.IsNullOrWhiteSpace(OutputPath) && File.Exists(OutputPath))
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
             {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{OutputPath}\"") { UseShellExecute = true });
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
             }
-            else if (!string.IsNullOrWhiteSpace(OutputPath))
+            else if (!string.IsNullOrWhiteSpace(path))
             {
-                var directory = Path.GetDirectoryName(OutputPath);
+                var directory = Path.GetDirectoryName(path);
                 if (!string.IsNullOrWhiteSpace(directory))
                 {
                     Directory.CreateDirectory(directory);

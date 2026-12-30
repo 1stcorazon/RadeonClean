@@ -14,6 +14,10 @@ public sealed record DriverRelease
     public string Version { get; init; } = "";
     public string DisplayName { get; init; } = "";
     public DriverChannel Channel { get; init; } = DriverChannel.Whql;
+
+    /// <summary>True when AMD labels this release as recommended for the product.</summary>
+    public bool Recommended { get; init; }
+
     public DateOnly? ReleaseDate { get; init; }
     public long? SizeBytes { get; init; }
     public Uri? DownloadUri { get; init; }

@@ -40,6 +40,26 @@ public sealed record BuildResult
     public required PackageInspection Inspection { get; init; }
 }
 
+/// <summary>
+/// Request for the fast path: stage the trimmed package into a persistent folder, ready to be
+/// launched directly with its own Setup.exe. No 7-Zip archive or SFX is created.
+/// </summary>
+public sealed record DirectRunRequest
+{
+    public required ComponentManifest Manifest { get; init; }
+    public required string SourceDirectory { get; init; }
+    public required string StagingDirectory { get; init; }
+    public ComponentSelection Selection { get; init; } = ComponentSelection.Empty;
+}
+
+public sealed record DirectRunPreparation
+{
+    public required string StagingDirectory { get; init; }
+    public required string SetupExecutablePath { get; init; }
+    public required BuildPlan Plan { get; init; }
+    public required PackageInspection Inspection { get; init; }
+}
+
 public sealed class BuildFailedException(IReadOnlyList<PlanIssue> issues)
     : Exception("Build plan contains errors: " +
         string.Join("; ", issues.Where(i => i.Severity == PlanSeverity.Error).Select(i => i.Message)))
@@ -48,7 +68,9 @@ public sealed class BuildFailedException(IReadOnlyList<PlanIssue> issues)
 }
 
 /// <summary>
-/// End-to-end build: inspect → plan → stage kept files → 7z archive → SFX installer.
+/// End-to-end build: inspect → plan → stage kept files → patch vendor manifests → apply tweaks.
+/// Two outputs are supported: a full self-extracting installer (7z + SFX) or a prepared staging
+/// folder that can be launched directly without any recompression.
 /// </summary>
 public sealed class InstallerBuilder(SevenZipRunner sevenZip)
 {
@@ -62,22 +84,8 @@ public sealed class InstallerBuilder(SevenZipRunner sevenZip)
         ArgumentNullException.ThrowIfNull(request);
 
         progress?.Report(new BuildProgress(BuildStage.Inspecting, 0, "Inspecting package layout"));
-        var inspection = new PackageInspector().Inspect(request.SourceDirectory, request.Manifest);
-        if (!inspection.LayoutApplies)
-        {
-            throw new BuildFailedException([
-                new PlanIssue(PlanSeverity.Error, "layout-mismatch",
-                    $"Manifest '{request.Manifest.Layout}' does not match this package (DetectAny patterns did not match)."),
-            ]);
-        }
+        var (inspection, plan) = CreatePlan(request.Manifest, request.SourceDirectory, request.Selection);
 
-        var planResult = new BuildPlanner().Plan(inspection, request.Selection);
-        if (!planResult.Succeeded || planResult.Plan is null)
-        {
-            throw new BuildFailedException(planResult.Issues);
-        }
-
-        var plan = planResult.Plan;
         var workRoot = Path.Combine(
             request.WorkingDirectoryRoot ?? Path.GetTempPath(),
             "RadeonClean",
@@ -87,26 +95,8 @@ public sealed class InstallerBuilder(SevenZipRunner sevenZip)
 
         try
         {
-            progress?.Report(new BuildProgress(BuildStage.Staging, 0, "Staging driver files"));
-            var staged = await Task.Run(
-                () => PackageStager.Stage(inspection.RootPath, plan, stageDirectory, cancellationToken),
-                cancellationToken).ConfigureAwait(false);
-            var patchResults = ManifestPatcher.Patch(stageDirectory, plan.ManifestFilters);
-            var tweakResults = TweakApplier.Apply(stageDirectory, plan.EnabledTweaks);
-            var extras = string.Empty;
-            if (patchResults.Count > 0)
-            {
-                extras += $" Updated {patchResults.Count} installer manifest file(s).";
-            }
-
-            if (tweakResults.Count > 0)
-            {
-                extras += $" Applied {tweakResults.Count} tweak(s), {tweakResults.Sum(t => t.FilesModified)} file(s) modified.";
-            }
-
-            progress?.Report(new BuildProgress(
-                BuildStage.Staging, 1,
-                $"Staged {staged.FilesCopied:N0} files ({FormatBytes(staged.BytesCopied)}).{extras}"));
+            await StageAndConfigureAsync(
+                inspection.RootPath, plan, stageDirectory, progress, cancellationToken).ConfigureAwait(false);
 
             progress?.Report(new BuildProgress(BuildStage.Archiving, 0, "Creating 7z archive"));
             var archiveProgress = new Progress<double>(p =>
@@ -137,6 +127,99 @@ public sealed class InstallerBuilder(SevenZipRunner sevenZip)
         {
             TryDeleteDirectory(workRoot);
         }
+    }
+
+    /// <summary>
+    /// Fast path: copies the kept files into <see cref="DirectRunRequest.StagingDirectory"/>,
+    /// applies manifest filters and tweaks, and returns the Setup.exe to launch. No compression,
+    /// no archive, no SFX module needed.
+    /// </summary>
+    public async Task<DirectRunPreparation> PrepareDirectRunAsync(
+        DirectRunRequest request,
+        IProgress<BuildProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        progress?.Report(new BuildProgress(BuildStage.Inspecting, 0, "Inspecting package layout"));
+        var (inspection, plan) = CreatePlan(request.Manifest, request.SourceDirectory, request.Selection);
+
+        var stagingDirectory = Path.GetFullPath(request.StagingDirectory);
+        if (Directory.Exists(stagingDirectory))
+        {
+            Directory.Delete(stagingDirectory, recursive: true);
+        }
+
+        await StageAndConfigureAsync(
+            inspection.RootPath, plan, stagingDirectory, progress, cancellationToken).ConfigureAwait(false);
+
+        var setupPath = Path.Combine(stagingDirectory, "Setup.exe");
+        if (!File.Exists(setupPath))
+        {
+            throw new InvalidOperationException(
+                "The staged package has no Setup.exe at its root, so it cannot be launched directly. Save the installer instead.");
+        }
+
+        progress?.Report(new BuildProgress(BuildStage.Completed, 1, "Ready to run"));
+        return new DirectRunPreparation
+        {
+            StagingDirectory = stagingDirectory,
+            SetupExecutablePath = setupPath,
+            Plan = plan,
+            Inspection = inspection,
+        };
+    }
+
+    private (PackageInspection Inspection, BuildPlan Plan) CreatePlan(
+        ComponentManifest manifest, string sourceDirectory, ComponentSelection selection)
+    {
+        var inspection = new PackageInspector().Inspect(sourceDirectory, manifest);
+        if (!inspection.LayoutApplies)
+        {
+            throw new BuildFailedException([
+                new PlanIssue(PlanSeverity.Error, "layout-mismatch",
+                    $"Manifest '{manifest.Layout}' does not match this package (DetectAny patterns did not match)."),
+            ]);
+        }
+
+        var planResult = new BuildPlanner().Plan(inspection, selection);
+        if (!planResult.Succeeded || planResult.Plan is null)
+        {
+            throw new BuildFailedException(planResult.Issues);
+        }
+
+        return (inspection, planResult.Plan);
+    }
+
+    private static async Task<string> StageAndConfigureAsync(
+        string sourceRoot,
+        BuildPlan plan,
+        string stageDirectory,
+        IProgress<BuildProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        progress?.Report(new BuildProgress(BuildStage.Staging, 0, "Staging driver files"));
+        var staged = await Task.Run(
+            () => PackageStager.Stage(sourceRoot, plan, stageDirectory, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+
+        var patchResults = ManifestPatcher.Patch(stageDirectory, plan.ManifestFilters);
+        var tweakResults = TweakApplier.Apply(stageDirectory, plan.EnabledTweaks);
+        var extras = string.Empty;
+        if (patchResults.Count > 0)
+        {
+            extras += $" Updated {patchResults.Count} installer manifest file(s).";
+        }
+
+        if (tweakResults.Count > 0)
+        {
+            extras += $" Applied {tweakResults.Count} tweak(s), {tweakResults.Sum(t => t.FilesModified)} file(s) modified.";
+        }
+
+        progress?.Report(new BuildProgress(
+            BuildStage.Staging, 1,
+            $"Staged {staged.FilesCopied:N0} files ({FormatBytes(staged.BytesCopied)}).{extras}"));
+        return extras;
     }
 
     public static string FormatBytes(long bytes)

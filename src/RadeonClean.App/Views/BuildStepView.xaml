@@ -8,10 +8,10 @@
         <StackPanel Margin="0,0,4,0">
             <TextBlock Style="{StaticResource SectionTitle}" Text="Build &amp; install" />
             <TextBlock Style="{StaticResource SubtitleText}"
-                       Text="RadeonClean stages only the kept files, packs them into a 7z archive and wraps it with the 7-Zip installer SFX module." />
+                       Text="Choose what RadeonClean should produce: a saved self-extracting installer, or the fast direct-run path that trims a staging folder and starts AMD Setup without repacking." />
 
             <!-- Plan summary -->
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Style="{StaticResource CardTitle}" Text="Build plan" />
                     <TextBlock Text="{Binding PlanSummary}" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
@@ -33,7 +33,7 @@
                     </Border>
 
                     <!-- Output file -->
-                    <TextBlock Text="Output installer" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,14,0,4" />
+                    <TextBlock Text="Output installer file (used when saving)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,14,0,4" />
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -49,14 +49,35 @@
             <Border Style="{StaticResource ErrorBanner}" Margin="0,12,0,0"
                     Visibility="{Binding DataContext.SevenZipReady, RelativeSource={RelativeSource AncestorType={x:Type Window}}, Converter={StaticResource InverseBoolToVisibility}}">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" FontSize="12.5"
-                           Text="7-Zip tools were not found. Run scripts/fetch-7zip.ps1 in the repository (downloads unmodified 7zr.exe + 7zSD.sfx) and restart RadeonClean." />
+                           Text="7-Zip tools were not found. Run scripts/fetch-7zip.ps1 in the repository (downloads unmodified 7zr.exe + 7zSD.sfx) and restart RadeonClean. Saving an installer needs them; 'Run installer when ready' does not." />
+            </Border>
+
+            <!-- After building -->
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource CardTitle}" Text="What should happen after building?" />
+                    <UniformGrid Columns="2" Margin="0,10,0,0">
+                        <RadioButton Style="{StaticResource OptionCardRadio}" GroupName="BuildMode" IsChecked="{Binding IsSaveMode, Mode=TwoWay}" Margin="0,0,5,0">
+                            <StackPanel>
+                                <TextBlock Text="Save installer file (.exe)" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="Repacks the kept files with fast 7-Zip compression into one self-extracting setup you can keep or share." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Style="{StaticResource OptionCardRadio}" GroupName="BuildMode" IsChecked="{Binding IsRunMode, Mode=TwoWay}" Margin="5,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Run installer when ready (fast)" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="Skips 7-Zip repacking entirely: copies the kept files to a staging folder and starts AMD Setup from it right away." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </RadioButton>
+                    </UniformGrid>
+                </StackPanel>
             </Border>
 
             <!-- Build action + progress -->
             <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <Button Content="Build installer" Style="{StaticResource PrimaryButton}"
+                        <Button Content="{Binding DataContext.BuildButtonText, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Style="{StaticResource PrimaryButton}"
                                 Command="{Binding DataContext.BuildCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
                         <Button Content="Show in folder" Style="{StaticResource SecondaryButton}" Command="{Binding OpenOutputFolderCommand}" Margin="8,0,0,0" />
                         <TextBlock Text="{Binding ProgressMessage}" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis" />
@@ -71,19 +92,35 @@
                 <StackPanel>
                     <TextBlock Text="{Binding ResultTitle}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" FontSize="13" />
                     <TextBlock Text="{Binding ResultDetails}" Foreground="{DynamicResource SuccessBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
-                    <TextBlock Foreground="{DynamicResource SuccessBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" Opacity="0.9">
+                    <TextBlock Foreground="{DynamicResource SuccessBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0" Opacity="0.9"
+                               Visibility="{Binding ResultSha256, Converter={StaticResource NotEmptyToVisibility}}">
                         <Run Text="SHA-256: " /><Run Text="{Binding ResultSha256, Mode=OneWay}" />
                     </TextBlock>
                 </StackPanel>
             </Border>
 
-            <!-- Next milestone note -->
-            <Border Style="{StaticResource InfoBanner}" Margin="0,12,0,0">
+            <!-- Final question: run or keep -->
+            <Border Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding PromptVisible, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
-                    <TextBlock Text="What lands next" FontWeight="SemiBold" Foreground="{DynamicResource InfoTextBrush}" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InfoTextBrush}" FontSize="12.5" Margin="0,3,0,0"
-                               Text="Real Adrenalin layout manifests (components + tweaks), the online driver catalog and AMDs' setup monitor. The build pipeline, downloader and SFX writer are already in place and unit-tested." />
+                    <TextBlock Style="{StaticResource CardTitle}" Text="What do you want to do now?" />
+                    <TextBlock Style="{StaticResource SubtitleText}" Margin="0,4,0,10" Text="The installer file is ready. Run it now, or just keep the saved file for later." />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Run installer now" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding DataContext.RunInstallerCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
+                        <Button Content="Just keep the file" Style="{StaticResource SecondaryButton}"
+                                Command="{Binding DataContext.KeepInstallerCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Margin="8,0,0,0" />
+                    </StackPanel>
                 </StackPanel>
+            </Border>
+
+            <!-- Outcome -->
+            <Border Style="{StaticResource InfoBanner}" Margin="0,12,0,0" Visibility="{Binding HasOutcome, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding OutcomeText}" Foreground="{DynamicResource InfoTextBrush}" FontSize="12.5" TextWrapping="Wrap" />
+            </Border>
+
+            <Border Style="{StaticResource InfoBanner}" Margin="0,12,0,0">
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InfoTextBrush}" FontSize="12"
+                           Text="Direct runs are staged under %LOCALAPPDATA%\RadeonClean\stage and can be deleted after installation. Saved installers use fast 7-Zip compression (level 1) to keep build time, CPU and RAM low." />
             </Border>
         </StackPanel>
     </ScrollViewer>

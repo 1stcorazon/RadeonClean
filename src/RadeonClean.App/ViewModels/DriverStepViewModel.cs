@@ -3,17 +3,53 @@ using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using RadeonClean.Core.Catalog;
 using RadeonClean.Core.Models;
+using RadeonClean.Core.Packaging;
 using RadeonClean.Core.Platform;
 
 namespace RadeonClean.App.ViewModels;
 
-/// <summary>Step 1: detected GPUs and the local driver package source.</summary>
+public enum DriverSourceKind
+{
+    Auto,
+    Catalog,
+    Local,
+}
+
+/// <summary>One selectable release in the online driver list.</summary>
+public sealed class DriverReleaseItemViewModel(DriverRelease release)
+{
+    public DriverRelease Release { get; } = release;
+
+    public string Title => $"Adrenalin {Release.Version}";
+
+    public string ChannelLabel => Release.Channel == DriverChannel.Optional ? "Optional" : "WHQL";
+
+    public bool Recommended => Release.Recommended;
+
+    public string DateText => Release.ReleaseDate is { } date ? date.ToString("yyyy-MM-dd") : string.Empty;
+
+    public string SizeText => Release.SizeBytes is { } size ? InstallerBuilder.FormatBytes(size) : string.Empty;
+
+    public string MetaText => string.Join("  ·  ", new[] { DateText, SizeText }.Where(part => !string.IsNullOrEmpty(part)));
+
+    public string FileName => Path.GetFileName(Release.DownloadUri?.AbsolutePath ?? string.Empty);
+}
+
+/// <summary>
+/// Step 1: choose how to get the driver package. Three sources are offered like NVCleanstall:
+/// the best driver for this hardware (automatic download), a manual pick from the AMD catalog,
+/// or a local installer/folder on this PC.
+/// </summary>
 public sealed partial class DriverStepViewModel : ObservableObject
 {
-    public DriverStepViewModel(IGpuDetector gpuDetector)
+    private readonly IDriverCatalog _catalog;
+
+    public DriverStepViewModel(IGpuDetector gpuDetector, IDriverCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(gpuDetector);
+        _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         foreach (var gpu in gpuDetector.Detect())
         {
             Gpus.Add(gpu);
@@ -30,12 +66,151 @@ public sealed partial class DriverStepViewModel : ObservableObject
     public int AmdGpuCount { get; }
 
     public string GpuSectionNote => AmdGpuCount > 0
-        ? $"{AmdGpuCount} AMD display adapter(s) detected."
-        : "No AMD display adapter detected. You can still prepare a package for another machine.";
+        ? $"{AmdGpuCount} AMD display adapter(s) detected. The best-driver option picks the recommended package for your hardware."
+        : "No AMD display adapter detected. The best-driver option still picks the current AMD package for this Windows version.";
+
+    // ---- source modes ----
+
+    [ObservableProperty]
+    private bool _isAutoMode = true;
+
+    [ObservableProperty]
+    private bool _isCatalogMode;
+
+    [ObservableProperty]
+    private bool _isLocalMode;
+
+    public DriverSourceKind Kind => IsAutoMode ? DriverSourceKind.Auto : IsCatalogMode ? DriverSourceKind.Catalog : DriverSourceKind.Local;
+
+    partial void OnIsAutoModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsCatalogMode = false;
+            IsLocalMode = false;
+            OnPropertyChanged(nameof(Kind));
+            OnPropertyChanged(nameof(CanProceed));
+        }
+    }
+
+    partial void OnIsCatalogModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsAutoMode = false;
+            IsLocalMode = false;
+            OnPropertyChanged(nameof(Kind));
+            OnPropertyChanged(nameof(CanProceed));
+        }
+    }
+
+    partial void OnIsLocalModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsAutoMode = false;
+            IsCatalogMode = false;
+            OnPropertyChanged(nameof(Kind));
+            OnPropertyChanged(nameof(CanProceed));
+        }
+    }
+
+    // ---- online catalog ----
+
+    public ObservableCollection<DriverReleaseItemViewModel> Releases { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanProceed))]
+    private DriverReleaseItemViewModel? _selectedRelease;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBestRelease))]
+    [NotifyPropertyChangedFor(nameof(BestReleaseTitle))]
+    [NotifyPropertyChangedFor(nameof(BestReleaseMeta))]
+    [NotifyPropertyChangedFor(nameof(CanProceed))]
+    private DriverReleaseItemViewModel? _bestRelease;
+
+    [ObservableProperty]
+    private bool _isCatalogLoading;
+
+    [ObservableProperty]
+    private string _catalogStatus = "Loading available drivers from amd.comâ€¦";
+
+    [ObservableProperty]
+    private string? _catalogError;
+
+    [ObservableProperty]
+    private bool _hasCatalogError;
+
+    public bool HasBestRelease => BestRelease is not null;
+
+    public string BestReleaseTitle => BestRelease is null ? string.Empty : BestRelease.Title + " " + BestRelease.ChannelLabel;
+
+    public string BestReleaseMeta => BestRelease is null
+        ? string.Empty
+        : BestRelease.Recommended
+            ? $"Recommended for your hardware  ·  {BestRelease.MetaText}"
+            : BestRelease.MetaText;
+
+    public bool CanProceed => Kind switch
+    {
+        DriverSourceKind.Auto => BestRelease is not null,
+        DriverSourceKind.Catalog => SelectedRelease is not null,
+        _ => HasSource && (File.Exists(SourcePath) || Directory.Exists(SourcePath)),
+    };
+
+    public async Task LoadCatalogAsync()
+    {
+        if (IsCatalogLoading)
+        {
+            return;
+        }
+
+        IsCatalogLoading = true;
+        CatalogError = null;
+        HasCatalogError = false;
+        CatalogStatus = "Loading available drivers from amd.comâ€¦";
+        try
+        {
+            var releases = await _catalog.GetReleasesAsync();
+            Releases.Clear();
+            foreach (var release in releases)
+            {
+                Releases.Add(new DriverReleaseItemViewModel(release));
+            }
+
+            SelectedRelease = Releases.FirstOrDefault(r => r.Recommended && r.Release.Channel == DriverChannel.Whql)
+                ?? Releases.FirstOrDefault(r => r.Release.Channel == DriverChannel.Whql)
+                ?? Releases.FirstOrDefault();
+            BestRelease = Releases.FirstOrDefault(r => r.Recommended && r.Release.Channel == DriverChannel.Whql)
+                ?? Releases.FirstOrDefault(r => r.Release.Channel == DriverChannel.Whql)
+                ?? Releases.FirstOrDefault();
+            CatalogStatus = Releases.Count == 0
+                ? "amd.com did not list any Adrenalin packages. Use 'Browse for drivers on my PC' instead."
+                : $"Loaded {Releases.Count} driver releases from amd.com.";
+        }
+        catch (Exception ex)
+        {
+            CatalogError = "Could not load the AMD driver catalog: " + ex.Message + " Check your internet connection, press Refresh, or browse for a driver on this PC.";
+            HasCatalogError = true;
+            CatalogStatus = "Catalog unavailable.";
+        }
+        finally
+        {
+            IsCatalogLoading = false;
+            OnPropertyChanged(nameof(CanProceed));
+        }
+    }
+
+    [RelayCommand]
+    private Task RefreshCatalogAsync() => LoadCatalogAsync();
+
+    // ---- local source ----
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSource))]
     [NotifyPropertyChangedFor(nameof(SourceDisplayName))]
+    [NotifyPropertyChangedFor(nameof(CanProceed))]
     private string? _sourcePath;
 
     [ObservableProperty]

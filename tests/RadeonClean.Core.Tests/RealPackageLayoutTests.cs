@@ -52,6 +52,8 @@ public class RealPackageLayoutTests
         var recommended = manifest.Presets.Single(p => p.Default);
         Assert.Equal("recommended", recommended.Id);
         Assert.DoesNotContain("display-driver", recommended.ExcludedComponentIds);
+        Assert.DoesNotContain("amd-settings", recommended.ExcludedComponentIds);
+        Assert.Contains("ryzen-master-sdk", recommended.ExcludedComponentIds);
         var fullDebloat = manifest.Presets.Single(p => p.Id == "full-debloat");
         var optionalKeptByFullDebloat = manifest.Components
             .Where(c => !c.Required)

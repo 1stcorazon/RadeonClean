@@ -1,8 +1,13 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RadeonClean.Core.Catalog;
+using RadeonClean.Core.Download;
 using RadeonClean.Core.Inspection;
 using RadeonClean.Core.Manifests;
 using RadeonClean.Core.Models;
@@ -25,13 +30,14 @@ public sealed partial class StepIndicator(int number, string title) : Observable
     private bool _isDone;
 }
 
-/// <summary>Wizard shell: step navigation, package preparation, plan preview and build.</summary>
+/// <summary>Wizard shell: driver source, package preparation, plan preview, build and run/save.</summary>
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly string _manifestsDirectory;
     private readonly SevenZipOptions? _sevenZip;
     private readonly SevenZipRunner _sevenZipRunner;
     private readonly InstallerBuilder _installerBuilder;
+    private readonly DriverDownloader _downloader;
     private readonly BuildPlanner _planner = new();
     private readonly PackageInspector _inspector = new();
     private readonly CancellationTokenSource _lifetime = new();
@@ -40,16 +46,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private BuildPlan? _lastPlan;
     private string? _packageRoot;
     private string? _preparedSource;
+    private string? _lastBuiltOutput;
 
-    public MainViewModel(IGpuDetector gpuDetector, string manifestsDirectory, SevenZipOptions? sevenZip)
+    public MainViewModel(
+        IGpuDetector gpuDetector,
+        string manifestsDirectory,
+        SevenZipOptions? sevenZip,
+        IDriverCatalog catalog,
+        DriverDownloader downloader)
     {
         ArgumentNullException.ThrowIfNull(gpuDetector);
+        ArgumentNullException.ThrowIfNull(catalog);
         _manifestsDirectory = manifestsDirectory;
         _sevenZip = sevenZip;
+        _downloader = downloader ?? throw new ArgumentNullException(nameof(downloader));
         _sevenZipRunner = new SevenZipRunner();
         _installerBuilder = new InstallerBuilder(_sevenZipRunner);
 
-        DriverStep = new DriverStepViewModel(gpuDetector);
+        DriverStep = new DriverStepViewModel(gpuDetector, catalog);
         ComponentsStep = new ComponentsStepViewModel();
         TweaksStep = new TweaksStepViewModel();
         BuildStep = new BuildStepViewModel { OutputPath = DefaultOutputPath() };
@@ -70,6 +84,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         BuildStep.PropertyChanged += OnBuildStepPropertyChanged;
 
         RefreshPlanPreview();
+        _ = DriverStep.LoadCatalogAsync();
     }
 
     public DriverStepViewModel DriverStep { get; }
@@ -120,6 +135,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string StepCounterText => $"Step {CurrentStep + 1} of 4";
 
+    public string BuildButtonText => BuildStep.IsRunMode ? "Build & run installer" : "Build installer";
+
     partial void OnCurrentStepChanged(int value)
     {
         for (var i = 0; i < Steps.Count; i++)
@@ -144,16 +161,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             _preparedSource = null;
             StatusMessage = string.Empty;
-            NotifyCommandStates();
         }
+
+        NotifyCommandStates();
     }
 
     private void OnBuildStepPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(BuildStepViewModel.OutputPath))
+        if (e.PropertyName is nameof(BuildStepViewModel.OutputPath) or nameof(BuildStepViewModel.IsRunMode) or nameof(BuildStepViewModel.IsSaveMode))
         {
-            NotifyCommandStates();
+            OnPropertyChanged(nameof(BuildButtonText));
         }
+
+        NotifyCommandStates();
     }
 
     private void NotifyCommandStates()
@@ -165,7 +185,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private bool CanNext() => !IsBusy && CurrentStep switch
     {
-        0 => !string.IsNullOrWhiteSpace(DriverStep.SourcePath),
+        0 => DriverStep.CanProceed,
         1 or 2 => _inspection is not null,
         _ => false,
     };
@@ -178,8 +198,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _lastPlan is not null &&
         _manifest is not null &&
         _packageRoot is not null &&
-        _sevenZip is not null &&
-        !string.IsNullOrWhiteSpace(BuildStep.OutputPath);
+        !string.IsNullOrWhiteSpace(BuildStep.OutputPath) &&
+        (BuildStep.IsRunMode || _sevenZip is not null);
 
     [RelayCommand(CanExecute = nameof(CanNext))]
     private async Task NextAsync()
@@ -217,13 +237,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanBuild))]
     private async Task BuildAsync()
     {
-        if (_manifest is null || _packageRoot is null || _sevenZip is null)
+        if (_manifest is null || _packageRoot is null)
         {
             return;
         }
 
         ErrorMessage = null;
         BuildStep.HasResult = false;
+        BuildStep.PromptVisible = false;
+        BuildStep.OutcomeText = string.Empty;
+        BuildStep.LastOutputPath = null;
         BuildStep.IsBuilding = true;
         IsBusy = true;
         BuildStep.ProgressFraction = 0;
@@ -237,38 +260,55 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 BuildStep.ProgressMessage = p.Message;
             });
 
-            var result = await _installerBuilder.BuildAsync(
-                new BuildRequest
+            if (BuildStep.IsRunMode)
+            {
+                await BuildAndRunDirectAsync(CurrentSelection(), progress);
+            }
+            else
+            {
+                if (_sevenZip is null)
                 {
-                    Manifest = _manifest,
-                    SourceDirectory = _packageRoot,
-                    OutputExePath = BuildStep.OutputPath,
-                    SevenZip = _sevenZip,
-                    Selection = CurrentSelection(),
-                    Sfx = new SfxConfig
-                    {
-                        Title = "RadeonClean - AMD Radeon Drivers",
-                        BeginPrompt = "Do you want to install the trimmed AMD Radeon graphics drivers?",
-                        RunProgram = "Setup.exe",
-                        ExtractTitle = "Extracting AMD driver package",
-                    },
-                    CompressionLevel = 5,
-                },
-                progress,
-                _lifetime.Token);
+                    throw new InvalidOperationException("7-Zip tools were not found. Run scripts/fetch-7zip.ps1 and restart RadeonClean, or choose 'Run installer when ready (fast)'.");
+                }
 
-            BuildStep.HasResult = true;
-            BuildStep.ResultTitle = "Installer ready";
-            BuildStep.ResultDetails = $"{result.OutputPath}  ·  {InstallerBuilder.FormatBytes(result.OutputBytes)}";
-            BuildStep.ResultSha256 = result.OutputSha256;
-            BuildStep.ProgressFraction = 100;
-            BuildStep.ProgressMessage = "Done";
-            Steps[3].IsDone = true;
+                var result = await _installerBuilder.BuildAsync(
+                    new BuildRequest
+                    {
+                        Manifest = _manifest,
+                        SourceDirectory = _packageRoot,
+                        OutputExePath = BuildStep.OutputPath,
+                        SevenZip = _sevenZip,
+                        Selection = CurrentSelection(),
+                        Sfx = new SfxConfig
+                        {
+                            Title = "RadeonClean - AMD Radeon Drivers",
+                            BeginPrompt = "Do you want to install the trimmed AMD Radeon graphics drivers?",
+                            RunProgram = "Setup.exe",
+                            ExtractTitle = "Extracting AMD driver package",
+                        },
+                        // Fast compression: the driver payload is already compressed, so a high
+                        // level costs a lot of CPU time and RAM for very little size gain.
+                        CompressionLevel = 1,
+                    },
+                    progress,
+                    _lifetime.Token);
+
+                _lastBuiltOutput = result.OutputPath;
+                BuildStep.LastOutputPath = result.OutputPath;
+                BuildStep.HasResult = true;
+                BuildStep.ResultTitle = "Installer saved";
+                BuildStep.ResultDetails = $"{result.OutputPath}  ·  {InstallerBuilder.FormatBytes(result.OutputBytes)}";
+                BuildStep.ResultSha256 = result.OutputSha256;
+                BuildStep.PromptVisible = true;
+                BuildStep.ProgressFraction = 100;
+                BuildStep.ProgressMessage = "Done";
+                Steps[3].IsDone = true;
+            }
         }
         catch (OperationCanceledException)
         {
         }
-        catch (Exception ex) when (ex is BuildFailedException or SevenZipException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is BuildFailedException or SevenZipException or IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or HttpRequestException or System.ComponentModel.Win32Exception)
         {
             ErrorMessage = ex.Message;
             BuildStep.ProgressMessage = "Build failed";
@@ -280,15 +320,108 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async Task BuildAndRunDirectAsync(ComponentSelection selection, IProgress<BuildProgress> progress)
+    {
+        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var stagingDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "RadeonClean", "stage", "run-" + stamp);
+        var preparation = await _installerBuilder.PrepareDirectRunAsync(
+            new DirectRunRequest
+            {
+                Manifest = _manifest!,
+                SourceDirectory = _packageRoot!,
+                StagingDirectory = stagingDirectory,
+                Selection = selection,
+            },
+            progress,
+            _lifetime.Token);
+
+        BuildStep.ProgressFraction = 100;
+        BuildStep.ProgressMessage = "Launching AMD Setup…";
+        Process.Start(new ProcessStartInfo(preparation.SetupExecutablePath)
+        {
+            UseShellExecute = true,
+            WorkingDirectory = preparation.StagingDirectory,
+        });
+
+        BuildStep.HasResult = true;
+        BuildStep.ResultTitle = "AMD Setup launched";
+        BuildStep.ResultDetails = $"Running directly from the trimmed staging folder (no repack, nothing compressed):{Environment.NewLine}{preparation.StagingDirectory}";
+        BuildStep.ResultSha256 = string.Empty;
+        BuildStep.PromptVisible = false;
+        BuildStep.OutcomeText = "AMD Setup is starting from the trimmed staging folder. Because you chose the fast path, no 7-Zip archive was created and no compression ran.";
+        Steps[3].IsDone = true;
+    }
+
+    [RelayCommand]
+    private void RunInstaller()
+    {
+        if (string.IsNullOrWhiteSpace(_lastBuiltOutput) || !File.Exists(_lastBuiltOutput))
+        {
+            ErrorMessage = "The installer file could not be found. Build it again or check the output path.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(_lastBuiltOutput) { UseShellExecute = true });
+            BuildStep.PromptVisible = false;
+            BuildStep.OutcomeText = "The installer is starting. You can close RadeonClean once AMD Setup is running.";
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void KeepInstaller()
+    {
+        BuildStep.PromptVisible = false;
+        BuildStep.OutcomeText = "Saved. Nothing else to do: the installer stays where it is and you can close RadeonClean.";
+    }
+
+    // ---- driver acquisition ----
+
     private async Task PreparePackageAsync()
     {
-        var source = DriverStep.SourcePath?.Trim();
-        if (string.IsNullOrWhiteSpace(source))
+        if (IsBusy)
         {
             return;
         }
 
-        if (_inspection is not null && string.Equals(_preparedSource, source, StringComparison.OrdinalIgnoreCase))
+        ErrorMessage = null;
+        var useLocal = DriverStep.Kind == DriverSourceKind.Local;
+        DriverRelease? release = null;
+        string? localSource = null;
+        string preparedKey;
+
+        if (useLocal)
+        {
+            localSource = DriverStep.SourcePath?.Trim();
+            if (string.IsNullOrWhiteSpace(localSource))
+            {
+                return;
+            }
+
+            preparedKey = "local:" + localSource;
+        }
+        else
+        {
+            release = DriverStep.Kind == DriverSourceKind.Auto
+                ? DriverStep.BestRelease?.Release
+                : DriverStep.SelectedRelease?.Release;
+            if (release?.DownloadUri is null)
+            {
+                ErrorMessage = "No driver release is available. Wait for the catalog to load, press Refresh, or browse for a driver on this PC.";
+                return;
+            }
+
+            preparedKey = "online:" + release.Id;
+        }
+
+        if (_inspection is not null && string.Equals(_preparedSource, preparedKey, StringComparison.OrdinalIgnoreCase))
         {
             CurrentStep = 1;
             return;
@@ -303,34 +436,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         IsBusy = true;
         try
         {
-            string packageRoot;
-            if (Directory.Exists(source))
-            {
-                packageRoot = Path.GetFullPath(source);
-            }
-            else if (File.Exists(source))
-            {
-                if (_sevenZip is null)
-                {
-                    ErrorMessage = "7-Zip tools (7zr.exe / 7zSD.sfx) were not found. Run scripts/fetch-7zip.ps1 and restart RadeonClean, or select an already-extracted package folder.";
-                    return;
-                }
-
-                var extractRoot = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "RadeonClean",
-                    "extract",
-                    Path.GetFileNameWithoutExtension(source) + "-" + Guid.NewGuid().ToString("N")[..8]);
-                StatusMessage = "Unpacking driver installer with 7-Zip…";
-                var extractProgress = new Progress<double>(p => StatusMessage = $"Unpacking driver installer… {p:P0}");
-                await _sevenZipRunner.ExtractAsync(_sevenZip, source, extractRoot, extractProgress, _lifetime.Token);
-                packageRoot = ResolveExtractedRoot(extractRoot);
-            }
-            else
-            {
-                ErrorMessage = $"Path not found: {source}";
-                return;
-            }
+            var packageRoot = useLocal
+                ? await ResolveLocalSourceAsync(localSource!)
+                : await ObtainOnlinePackageAsync(release!);
 
             var (manifests, manifestErrors) = await LoadManifestsAsync();
             if (manifests.Count == 0)
@@ -366,7 +474,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _manifest = matchedManifest;
             _inspection = matchedInspection;
             _packageRoot = packageRoot;
-            _preparedSource = source;
+            _preparedSource = preparedKey;
             ComponentsStep.Load(matchedInspection);
             TweaksStep.Load(matchedManifest);
             RefreshPlanPreview();
@@ -375,7 +483,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         catch (OperationCanceledException)
         {
         }
-        catch (Exception ex) when (ex is ManifestException or SevenZipException or IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is ManifestException or SevenZipException or IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or HttpRequestException or System.ComponentModel.Win32Exception)
         {
             ErrorMessage = ex.Message;
         }
@@ -383,6 +491,126 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             IsBusy = false;
             StatusMessage = string.Empty;
+        }
+    }
+
+    private async Task<string> ResolveLocalSourceAsync(string source)
+    {
+        if (Directory.Exists(source))
+        {
+            return Path.GetFullPath(source);
+        }
+
+        if (!File.Exists(source))
+        {
+            throw new InvalidOperationException($"Path not found: {source}");
+        }
+
+        return await ExtractInstallerCachedAsync(source);
+    }
+
+    private async Task<string> ObtainOnlinePackageAsync(DriverRelease release)
+    {
+        var uri = release.DownloadUri ?? throw new InvalidOperationException("This release has no download link.");
+        var fileName = Path.GetFileName(uri.AbsolutePath);
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            fileName = $"radeon-driver-{release.Version}.exe";
+        }
+
+        var downloadsDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadeonClean", "downloads");
+        Directory.CreateDirectory(downloadsDirectory);
+        var destination = Path.Combine(downloadsDirectory, fileName);
+
+        var existingLength = File.Exists(destination) ? new FileInfo(destination).Length : 0;
+        var canReuse = existingLength > 1024 * 1024 &&
+            (release.SizeBytes is null || Math.Abs(existingLength - release.SizeBytes.Value) <= Math.Max(2L * 1024 * 1024, release.SizeBytes.Value / 50));
+        if (!canReuse)
+        {
+            StatusMessage = $"Downloading {release.DisplayName} from amd.com…";
+            var downloadProgress = new Progress<DownloadProgress>(p =>
+            {
+                var percent = p.Fraction is { } fraction ? $" {fraction:P0}" : string.Empty;
+                var total = p.TotalBytes is { } totalBytes ? $" of {InstallerBuilder.FormatBytes(totalBytes)}" : string.Empty;
+                StatusMessage = $"Downloading {release.DisplayName}…{percent} ({InstallerBuilder.FormatBytes(p.BytesReceived)}{total})";
+            });
+            await _downloader.DownloadAsync(uri, destination, release.Sha256, downloadProgress, _lifetime.Token);
+        }
+
+        EnsureLooksLikeExecutable(destination);
+        return await ExtractInstallerCachedAsync(destination);
+    }
+
+    private static void EnsureLooksLikeExecutable(string path)
+    {
+        using var stream = File.OpenRead(path);
+        Span<byte> header = stackalloc byte[2];
+        if (stream.Read(header) < 2 || header[0] != (byte)'M' || header[1] != (byte)'Z')
+        {
+            throw new InvalidDataException("The downloaded file is not a Windows executable. AMD may have rejected the download request; try again later or browse for a driver on this PC.");
+        }
+    }
+
+    /// <summary>
+    /// Extracts an installer .exe with 7-Zip into a cache folder under
+    /// %LOCALAPPDATA%\RadeonClean\extract and reuses it on later runs.
+    /// </summary>
+    private async Task<string> ExtractInstallerCachedAsync(string installerPath)
+    {
+        if (_sevenZip is null)
+        {
+            throw new InvalidOperationException("7-Zip tools (7zr.exe / 7zSD.sfx) were not found. Run scripts/fetch-7zip.ps1 and restart RadeonClean, or select an already-extracted package folder.");
+        }
+
+        var info = new FileInfo(installerPath);
+        var safeName = new string(Path.GetFileNameWithoutExtension(installerPath)
+            .Select(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_' or '.' ? ch : '_')
+            .ToArray());
+        if (safeName.Length > 80)
+        {
+            safeName = safeName[..80];
+        }
+
+        var extractRoot = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "RadeonClean", "extract", $"{safeName}-{info.Length:x}");
+
+        if (Directory.Exists(extractRoot) && Directory.EnumerateFiles(extractRoot).Any())
+        {
+            return ResolveExtractedRoot(extractRoot);
+        }
+
+        TryDeleteDirectory(extractRoot);
+        StatusMessage = "Unpacking driver installer with 7-Zip…";
+        var extractProgress = new Progress<double>(p => StatusMessage = $"Unpacking driver installer… {p:P0}");
+        try
+        {
+            await _sevenZipRunner.ExtractAsync(_sevenZip, installerPath, extractRoot, extractProgress, _lifetime.Token);
+        }
+        catch
+        {
+            TryDeleteDirectory(extractRoot);
+            throw;
+        }
+
+        return ResolveExtractedRoot(extractRoot);
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
         }
     }
 
