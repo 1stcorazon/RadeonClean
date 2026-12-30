@@ -142,7 +142,7 @@ resource key `IconPascalCase` and looks it up in `src/RadeonClean.App/Themes/Ico
 `box`, `cube`, `desktop`, `shield`, `mic`, `speaker_1`, `speaker_2`, `tv`, `laptop`, `games`,
 `sparkle`, `camera`, `usb_plug`, `settings`, `code`, `gauge`, `data_usage`, `arrow_sync`,
 `shield_checkmark`, `link`, `weather_moon`, `weather_sunny`, `wrench`, `arrow_download`,
-`apps_list`, `folder_open`, `checkmark_circle`, `info`, `arrow_clockwise`, `document`
+`apps_list`, `folder_open`, `checkmark_circle`, `info`, `arrow_clockwise`, `document`, `rocket`
 
 Unknown or empty names fall back to `cube`, so adding a new icon is just adding its geometry
 resource and using the matching name.

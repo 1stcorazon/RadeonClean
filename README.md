@@ -12,7 +12,7 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
 
 **Working today**
 
-- **WPF wizard (MVVM):** Driver → Components → Tweaks → Build & install, with live plan preview, validation and error reporting.
+- **WPF wizard (MVVM):** Driver → Components → Tweaks → Build & install, with live plan preview, validation and error reporting. The step bar uses Fluent icons instead of numbers: download (Driver), cube (Components), wrench (Tweaks) and rocket (Build & install).
 - **Windows 11 look (WinUI style), dark & light:** every surface, card, button, input, scrollbar and switch follows the Windows 11 (WinUI) palette and shapes with the red accent kept; dark is the default and a **moon / sun icon button** in the top bar switches the theme live (the title bar, rounded corners and Mica backdrop follow on Windows 11).
 - **Windows 11 style top bar with app icon:** a compact single-row top bar with the RadeonClean app icon aligned with the title, the status badge and the theme button. The same app icon is embedded in the exe so the title bar and taskbar show it too.
 - **WinUI switches instead of checkboxes:** Components and Tweaks use Windows 11 toggle switches with **On / Off** labels and the same meaning everywhere: **On keeps it, Off deletes/disables it**. For components, Off removes the part from the package; for tweaks, Off disables the matching AMD background task in the installer and On keeps the task as AMD ships it. All tweaks start **On** (kept) so nothing is disabled unless the user turns it off. Tweak badges say **Safe to turn off** for the verified picks and **Only turn off if needed** for the advanced helper-tasks tweak.
@@ -23,7 +23,7 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
   - **Choose a driver version:** live list of current and previous AMD Adrenalin releases scraped from AMD's product pages (WHQL / Optional badges, release date, size, newest first).
   - **Browse for drivers on my PC:** pick an already-extracted package folder, or an installer `.exe` from disk.
 - **Download and extraction progress + cache:** a progress bar in the footer sits right under the download status text, which shows percentage, downloaded size, total size and the live download speed (for example `Downloading Adrenalin 26.12.1 WHQL… 36% (356.22 MB of 983.06 MB, 24.5 MB/s)`), and also shows 7-Zip unpack progress.
-  - **Already downloaded earlier:** if the installer for the selected release already exists in `%LOCALAPPDATA%\RadeonClean\downloads` with a plausible size, it is reused and nothing is downloaded again (the status shows "Using existing download (…)").
+  - **Already downloaded earlier:** if the installer for the selected release already exists in `%LOCALAPPDATA%\RadeonClean\downloads`, is a valid Windows executable (MZ header) and is at least half of the size AMD lists, it is reused immediately after restarting the app too, with no network request (the status shows "Using existing download (…)"). AMD's listed size is approximate (for example 26.11.2 is listed as 887 MB while the actual file is 957 MB), so files noticeably larger than the listed size still count as complete; only files smaller than half of the listed size are treated as incomplete.
   - **Partial download:** an interrupted download stays as `<file>.part` and the next attempt resumes it with an HTTP Range request instead of starting over.
   - **Wrong or changed file:** if an existing file is much smaller or larger than the size listed by AMD (for example AMD replaced the file behind the same name), it is downloaded again; a non-executable result is rejected.
   - **Already extracted:** unpacked packages are cached by installer name and byte length under `%LOCALAPPDATA%\RadeonClean\extract` and reused without unpacking again (the status shows "Using the cached driver package"). A different driver version gets its own download and extract folder, which the end-of-flow cleanup can remove.
@@ -40,7 +40,7 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
 - **Plan validation:** required components can't be removed, missing dependencies are reported, unknown ids rejected.
 - **Staging + repacking:** copies only kept files, applies manifest filters and tweaks to the staged copy, creates a `.7z` with `7zr.exe` and wraps it with the `7zSD.sfx` installer module into a single setup `.exe`, with SHA-256 of the output.
 - **Resumable downloader** (`DriverDownloader`): HTTP Range resume, progress, SHA-256 verification, skip-if-already-verified.
-- **87 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, AMD page parser tests, cache cleanup tests, an opt-in real-package layout test via `RADEONCLEAN_PACKAGE_DIR`, and an opt-in saved-page parser test via `RADEONCLEAN_AMD_PAGES_DIR`).
+- **91 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, AMD page parser tests, download reuse and cache cleanup tests, an opt-in real-package layout test via `RADEONCLEAN_PACKAGE_DIR`, and an opt-in saved-page parser test via `RADEONCLEAN_AMD_PAGES_DIR`).
 
 **Next milestones**
 
@@ -87,7 +87,7 @@ RadeonClean/
 │  │  ├─ Planning/                 BuildPlanner (required/dependency/unknown checks, totals, filters)
 │  │  ├─ Staging/                  PackageStager (copy kept files), ManifestPatcher (strip vendor manifest entries), TweakApplier (task XML tweaks)
 │  │  ├─ Packaging/                SevenZipRunner, ProcessRunner, SfxConfig, SfxPackageWriter, InstallerBuilder
-│  │  ├─ Download/                 DriverDownloader (resume + SHA-256)
+│  │  ├─ Download/                 DriverDownloader (resume + SHA-256), DownloadCache (reuse existing installers)
 │  │  ├─ Catalog/                  IDriverCatalog, JsonDriverCatalog, AmdDriverCatalog + AmdDriverPageParser
 │  │  ├─ Platform/                 IGpuDetector + WindowsGpuDetector (registry)
 │  │  └─ Util/                     Hashing, CacheCleanup (downloads / extract / stage cleanup)

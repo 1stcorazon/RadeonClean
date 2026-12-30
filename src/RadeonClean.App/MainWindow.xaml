@@ -63,7 +63,8 @@
                             </Style>
                         </Border.Style>
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="22" Height="22" CornerRadius="11">
+                            <!-- Step icon tile: download (Driver), cube (Components), wrench (Tweaks), rocket (Build & install) -->
+                            <Border Width="26" Height="26" CornerRadius="7">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Setter Property="Background" Value="{DynamicResource ChipBrush}" />
@@ -77,21 +78,22 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                <Path Width="15" Height="15" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Data="{Binding Icon, Converter={StaticResource IconConverter}}">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Fill" Value="{DynamicResource TextSecondaryBrush}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                                    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                                                    <Setter Property="Fill" Value="{DynamicResource OnAccentBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsDone}" Value="True">
-                                                    <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                                                    <Setter Property="Fill" Value="{DynamicResource OnAccentBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                    </Path.Style>
+                                </Path>
                             </Border>
                             <TextBlock Text="{Binding Title}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" />
                         </StackPanel>

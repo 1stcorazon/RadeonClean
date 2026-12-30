@@ -18,9 +18,10 @@ using RadeonClean.Core.Util;
 
 namespace RadeonClean.App.ViewModels;
 
-public sealed partial class StepIndicator(int number, string title) : ObservableObject
+public sealed partial class StepIndicator(string icon, string title) : ObservableObject
 {
-    public int Number { get; } = number;
+    /// <summary>Icon name from Themes/Icons.xaml (for example "arrow_download", "rocket").</summary>
+    public string Icon { get; } = icon;
 
     public string Title { get; } = title;
 
@@ -74,10 +75,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         BuildStep = new BuildStepViewModel { OutputPath = DefaultOutputPath() };
         Steps =
         [
-            new StepIndicator(1, "Driver") { IsCurrent = true },
-            new StepIndicator(2, "Components"),
-            new StepIndicator(3, "Tweaks"),
-            new StepIndicator(4, "Build & install"),
+            new StepIndicator("arrow_download", "Driver") { IsCurrent = true },
+            new StepIndicator("cube", "Components"),
+            new StepIndicator("wrench", "Tweaks"),
+            new StepIndicator("rocket", "Build & install"),
         ];
         SevenZipStatus = sevenZip is null
             ? "7-Zip tools missing: run scripts/fetch-7zip.ps1"
@@ -690,8 +691,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var destination = Path.Combine(downloadsDirectory, fileName);
 
         var existingLength = File.Exists(destination) ? new FileInfo(destination).Length : 0;
-        var canReuse = existingLength > 1024 * 1024 &&
-            (release.SizeBytes is null || Math.Abs(existingLength - release.SizeBytes.Value) <= Math.Max(2L * 1024 * 1024, release.SizeBytes.Value / 50));
+        var canReuse = DownloadCache.IsReusableExecutable(destination, release.SizeBytes);
         if (!canReuse)
         {
             BusyProgressPercent = 0;
@@ -718,6 +718,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
+            BusyProgressPercent = 100;
+            IsBusyIndeterminate = false;
             StatusMessage = $"Using existing download ({InstallerBuilder.FormatBytes(existingLength)})…";
         }
 
@@ -730,9 +732,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private static void EnsureLooksLikeExecutable(string path)
     {
-        using var stream = File.OpenRead(path);
-        Span<byte> header = stackalloc byte[2];
-        if (stream.Read(header) < 2 || header[0] != (byte)'M' || header[1] != (byte)'Z')
+        if (!DownloadCache.HasExecutableHeader(path))
         {
             throw new InvalidDataException("The downloaded file is not a Windows executable. AMD may have rejected the download request; try again later or browse for a driver on this PC.");
         }
