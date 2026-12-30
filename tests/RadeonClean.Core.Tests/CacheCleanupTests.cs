@@ -52,6 +52,24 @@ public class CacheCleanupTests
     }
 
     [Fact]
+    public void CleanPreservesMultipleStagingFolders()
+    {
+        using var temp = new TempDir();
+        temp.Write("downloads/driver.exe", "12345");
+        temp.Write("stage/run-1/a.bin", "123");
+        temp.Write("stage/run-2/b.bin", "456");
+        temp.Write("stage/run-3/c.bin", "789");
+
+        var result = CacheCleanup.Clean(temp.Path, [temp.Combine("stage/run-1"), temp.Combine("stage/run-2")]);
+
+        Assert.Equal(5 + 3, result.BytesFreed);
+        Assert.True(Directory.Exists(temp.Combine("stage/run-1")));
+        Assert.True(Directory.Exists(temp.Combine("stage/run-2")));
+        Assert.False(Directory.Exists(temp.Combine("stage/run-3")));
+        Assert.False(File.Exists(temp.Combine("downloads/driver.exe")));
+    }
+
+    [Fact]
     public void CleanDeletesReadOnlyFiles()
     {
         using var temp = new TempDir();

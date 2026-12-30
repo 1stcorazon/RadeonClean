@@ -144,22 +144,8 @@
                 <StackPanel>
                     <TextBlock Style="{StaticResource CardTitle}" Text="Clean up temporary files?" />
                     <TextBlock Text="{Binding CleanupSummary}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,5,0,0" />
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="Clean up temporary files" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Text="The active staging folder is removed after AMD Setup finishes." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" TextWrapping="Wrap"
-                                       Visibility="{Binding SetupRunning, Converter={StaticResource BoolToVisibility}}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                            <TextBlock Text="{Binding CleanupOnFinish, Converter={StaticResource OnOffConverter}}" Width="26" TextAlignment="Right"
-                                       VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />
-                            <ToggleButton Style="{StaticResource WinUISwitch}" IsChecked="{Binding CleanupOnFinish, Mode=TwoWay}" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Grid>
+                    <TextBlock Text="If AMD Setup is still running, its staging folder is kept safe; click Clean up now again after the installation finishes." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,0" TextWrapping="Wrap"
+                               Visibility="{Binding SetupRunning, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="Clean up now" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0"
                             Command="{Binding DataContext.CleanupNowCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
                 </StackPanel>

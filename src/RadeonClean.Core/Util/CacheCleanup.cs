@@ -50,16 +50,27 @@ public static class CacheCleanup
         return new CacheUsage(bytes, files);
     }
 
-    public static CleanupResult Clean(string root, string? preserveDirectory = null)
+    public static CleanupResult Clean(string root, string? preserveDirectory = null) =>
+        Clean(root, preserveDirectory is null ? null : (IReadOnlyCollection<string>)[preserveDirectory]);
+
+    public static CleanupResult Clean(string root, IReadOnlyCollection<string>? preserveDirectories)
     {
         if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
         {
             return new CleanupResult(0, 0, 0);
         }
 
-        var preserve = string.IsNullOrWhiteSpace(preserveDirectory)
-            ? null
-            : Path.GetFullPath(preserveDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var preserves = new List<string>();
+        if (preserveDirectories is not null)
+        {
+            foreach (var directory in preserveDirectories)
+            {
+                if (!string.IsNullOrWhiteSpace(directory))
+                {
+                    preserves.Add(Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                }
+            }
+        }
 
         long bytesFreed = 0;
         var filesDeleted = 0;
@@ -86,28 +97,36 @@ public static class CacheCleanup
 
             foreach (var entry in entries)
             {
-                DeleteEntry(entry, preserve, ref bytesFreed, ref filesDeleted, ref itemsSkipped);
+                DeleteEntry(entry, preserves, ref bytesFreed, ref filesDeleted, ref itemsSkipped);
             }
         }
 
         return new CleanupResult(bytesFreed, filesDeleted, itemsSkipped);
     }
 
-    private static bool IsPreserved(string path, string? preserve)
+    private static bool IsPreserved(string path, IReadOnlyList<string> preserves)
     {
-        if (preserve is null)
+        if (preserves.Count == 0)
         {
             return false;
         }
 
         var full = Path.GetFullPath(path);
-        return full.Equals(preserve, StringComparison.OrdinalIgnoreCase)
-            || full.StartsWith(preserve + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        foreach (var preserve in preserves)
+        {
+            if (full.Equals(preserve, StringComparison.OrdinalIgnoreCase)
+                || full.StartsWith(preserve + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
-    private static void DeleteEntry(string path, string? preserve, ref long bytesFreed, ref int filesDeleted, ref int itemsSkipped)
+    private static void DeleteEntry(string path, IReadOnlyList<string> preserves, ref long bytesFreed, ref int filesDeleted, ref int itemsSkipped)
     {
-        if (IsPreserved(path, preserve))
+        if (IsPreserved(path, preserves))
         {
             return;
         }
@@ -127,7 +146,7 @@ public static class CacheCleanup
 
             foreach (var child in children)
             {
-                DeleteEntry(child, preserve, ref bytesFreed, ref filesDeleted, ref itemsSkipped);
+                DeleteEntry(child, preserves, ref bytesFreed, ref filesDeleted, ref itemsSkipped);
             }
 
             try

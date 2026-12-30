@@ -130,6 +130,36 @@ public class RealPackageLayoutTests
         Assert.True(plan.FilesRemoved > 100);
         Assert.NotEmpty(plan.ManifestFilters);
 
+        // Patching copies of the real installer manifests keeps them valid JSON and removes only
+        // the entries of excluded packages, while core packages stay referenced.
+        using var patchedConfig = new TempDir();
+        foreach (var file in plan.ManifestFilters.Select(f => f.Filter.File).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var source = Path.Combine(packageDir, file.Replace('/', Path.DirectorySeparatorChar));
+            var target = patchedConfig.Combine(file.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(source, target, overwrite: true);
+        }
+
+        var patches = ManifestPatcher.Patch(patchedConfig.Path, plan.ManifestFilters);
+        Assert.NotEmpty(patches);
+        Assert.All(patches, p => Assert.True(p.EntriesRemoved > 0, $"Filter for {p.File} removed nothing."));
+        var installManifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(patchedConfig.Combine("Config/InstallManifest.json")))!;
+        var installUrls = installManifest["Packages"]!["Package"]!.AsArray()
+            .Select(p => (string?)p!["Info"]!["url"] ?? string.Empty).ToArray();
+        Assert.DoesNotContain(installUrls, u => u.StartsWith("Drivers\\AMDNPU", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(installUrls, u => u.StartsWith("Drivers\\AMDISP", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(installUrls, u => u.StartsWith("Apps\\RyzenMasterSDK", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(installUrls, u => u.StartsWith("Apps\\AUEP64", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(installUrls, u => u.StartsWith("Drivers\\Audio\\hdmi", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(installUrls, u => u.StartsWith("Drivers\\Display", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(installUrls, u => u.Contains("Drivers\\Audio\\acpafd", StringComparison.OrdinalIgnoreCase));
+        var legacyManifest = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(patchedConfig.Combine("Config/InstallLegacy.json")))!;
+        var legacyUrls = legacyManifest["Packages"]!["Package"]!.AsArray()
+            .Select(p => (string?)p!["Info"]!["url"] ?? string.Empty).ToArray();
+        Assert.DoesNotContain(legacyUrls, u => u.StartsWith("Apps\\RyzenMasterSDK", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(legacyUrls, u => u.StartsWith("Apps\\AUEP64", StringComparison.OrdinalIgnoreCase));
+
         // Required components cannot be excluded.
         var invalid = new BuildPlanner().Plan(inspection, new ComponentSelection
         {

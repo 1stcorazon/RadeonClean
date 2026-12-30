@@ -50,8 +50,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private string? _packageRoot;
     private string? _preparedSource;
     private string? _lastBuiltOutput;
-    private string? _activeStageDirectory;
-    private Process? _activeSetupProcess;
+    private readonly HashSet<string> _pendingStageDirectories = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly string[] AmdInstallerProcessNames =
+    [
+        "AMDSoftwareInstaller", "InstallManagerApp", "AMDCleanupUtility", "AMDSplashScreen", "ATISetup",
+    ];
 
     public MainViewModel(
         IGpuDetector gpuDetector,
@@ -393,32 +396,26 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         BuildStep.ProgressFraction = 100;
         BuildStep.ProgressMessage = "Launching AMD Setup…";
-        var process = Process.Start(new ProcessStartInfo(preparation.SetupExecutablePath)
+        Process.Start(new ProcessStartInfo(preparation.SetupExecutablePath)
         {
             UseShellExecute = true,
             WorkingDirectory = preparation.StagingDirectory,
         });
 
-        _activeStageDirectory = preparation.StagingDirectory;
-        _activeSetupProcess = process;
+        // Keep the staging folder until the user cleans up. AMD Setup is a chain of processes
+        // (bootstrap Setup.exe, elevated AMDSoftwareInstaller.exe, helpers) and the bootstrap can
+        // exit before the installation is done, so cleanup never runs automatically behind it.
+        _pendingStageDirectories.Add(preparation.StagingDirectory);
 
         BuildStep.HasResult = true;
         BuildStep.ResultTitle = "AMD Setup launched";
         BuildStep.ResultDetails = $"Running directly from the trimmed staging folder (no repack, nothing compressed):{Environment.NewLine}{preparation.StagingDirectory}";
         BuildStep.ResultSha256 = string.Empty;
         BuildStep.PromptVisible = false;
-        BuildStep.SetupRunning = process is not null;
         BuildStep.CleanupVisible = true;
         RefreshCleanupInfo();
-        BuildStep.OutcomeText = process is not null
-            ? "AMD Setup is starting from the trimmed staging folder. Cleanup runs automatically when AMD Setup finishes if 'Clean up temporary files' is on."
-            : "AMD Setup was started from the trimmed staging folder. RadeonClean could not watch the process; use 'Clean up now' once the installation is done.";
+        BuildStep.OutcomeText = "AMD Setup is starting from the trimmed staging folder. When the installation has finished, click 'Clean up now' below to remove the temporary files.";
         Steps[3].IsDone = true;
-
-        if (process is not null)
-        {
-            _ = WaitForSetupAndMaybeCleanAsync(process);
-        }
     }
 
     [RelayCommand]
@@ -459,16 +456,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var usage = CacheCleanup.Measure(_cacheRoot);
         if (BuildStep.CleanupOnFinish && usage.Files > 0)
         {
-            var preserve = BuildStep.SetupRunning ? _activeStageDirectory : null;
-            var result = await Task.Run(() => CacheCleanup.Clean(_cacheRoot, preserve));
+            var inUse = StageDirectoriesInUse();
+            var result = await Task.Run(() => CacheCleanup.Clean(_cacheRoot, inUse.Length > 0 ? inUse : null));
+            PrunePendingStageDirectories();
             RefreshCleanupInfo();
             BuildStep.CleanupVisible = BuildStep.CanCleanup;
             var cleaned = result.BytesFreed > 0
                 ? $" Cleaned up {InstallerBuilder.FormatBytes(result.BytesFreed)} of temporary files."
                 : string.Empty;
-            return cleaned + (preserve is not null ? " The active staging folder stays until AMD Setup finishes." : string.Empty);
+            return cleaned + (inUse.Length > 0 ? " AMD Setup is still running, so its staging folder was kept." : string.Empty);
         }
 
+        PrunePendingStageDirectories();
         RefreshCleanupInfo();
         BuildStep.CleanupVisible = BuildStep.CanCleanup;
         return BuildStep.CanCleanup
@@ -480,21 +479,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async Task CleanupNowAsync()
     {
         ErrorMessage = null;
-        var stillRunning = BuildStep.SetupRunning;
-        var preserve = stillRunning ? _activeStageDirectory : null;
-        var result = await Task.Run(() => CacheCleanup.Clean(_cacheRoot, preserve));
-        if (!stillRunning)
-        {
-            _activeStageDirectory = null;
-        }
-
+        var inUse = StageDirectoriesInUse();
+        var result = await Task.Run(() => CacheCleanup.Clean(_cacheRoot, inUse.Length > 0 ? inUse : null));
+        PrunePendingStageDirectories();
         RefreshCleanupInfo();
-        if (stillRunning)
+        if (inUse.Length > 0)
         {
             BuildStep.CleanupVisible = true;
             BuildStep.OutcomeText = result.BytesFreed > 0
-                ? $"Cleaned up {InstallerBuilder.FormatBytes(result.BytesFreed)} of temporary files. The active staging folder stays until AMD Setup finishes."
-                : "The active staging folder stays until AMD Setup finishes; there was nothing else to clean up.";
+                ? $"Cleaned up {InstallerBuilder.FormatBytes(result.BytesFreed)} of temporary files. AMD Setup is still running, so its staging folder was kept; click Clean up now again after the installation finishes."
+                : "AMD Setup is still running, so its staging folder was kept; click Clean up now again after the installation finishes.";
         }
         else
         {
@@ -507,48 +501,89 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void RefreshCleanupInfo()
     {
+        PrunePendingStageDirectories();
         var usage = CacheCleanup.Measure(_cacheRoot);
         BuildStep.CanCleanup = usage.Files > 0;
+        BuildStep.SetupRunning = _pendingStageDirectories.Count > 0;
         BuildStep.CleanupSummary = usage.Files == 0
             ? $"No temporary files left in {_cacheRoot}."
             : $"{InstallerBuilder.FormatBytes(usage.Bytes)} of temporary files in {_cacheRoot}: downloaded installers, unpacked driver files and staging folders. Your created installer file is not affected.";
     }
 
-    private async Task WaitForSetupAndMaybeCleanAsync(Process process)
+    private void PrunePendingStageDirectories()
     {
-        try
+        foreach (var directory in _pendingStageDirectories.Where(directory => !Directory.Exists(directory)).ToArray())
         {
-            await process.WaitForExitAsync(_lifetime.Token);
+            _pendingStageDirectories.Remove(directory);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or OperationCanceledException or ObjectDisposedException)
-        {
-            // Could not watch the process (for example access denied on an elevated child).
-            BuildStep.SetupRunning = false;
-            return;
-        }
-
-        await OnSetupExitedAsync();
     }
 
-    private async Task OnSetupExitedAsync()
+    /// <summary>
+    /// Direct-run staging folders that must not be deleted right now. AMD Setup is a chain of
+    /// processes and the bootstrap Setup.exe can exit before AMDSoftwareInstaller.exe finishes;
+    /// deleting the staging folder while any of them runs makes the installer fail with
+    /// "Error 186: Config folder Not Found". A staging folder counts as in use while its Setup.exe
+    /// or AMDSoftwareInstaller.exe is still locked or an AMD installer process is running.
+    /// </summary>
+    private string[] StageDirectoriesInUse()
     {
-        _activeSetupProcess = null;
-        _activeStageDirectory = null;
-        BuildStep.SetupRunning = false;
-        if (BuildStep.CleanupOnFinish)
+        PrunePendingStageDirectories();
+        if (_pendingStageDirectories.Count == 0)
         {
-            var result = await Task.Run(() => CacheCleanup.Clean(_cacheRoot));
-            RefreshCleanupInfo();
-            BuildStep.CleanupVisible = BuildStep.CanCleanup;
-            BuildStep.OutcomeText = result.BytesFreed > 0
-                ? $"AMD Setup finished. Cleaned up {InstallerBuilder.FormatBytes(result.BytesFreed)} of temporary files."
-                : "AMD Setup finished. No temporary files were left to clean.";
+            return [];
         }
-        else
+
+        if (IsAmdInstallerRunning())
         {
-            RefreshCleanupInfo();
-            BuildStep.CleanupVisible = BuildStep.CanCleanup;
-            BuildStep.OutcomeText = $"AMD Setup finished. Temporary files were kept ({BuildStep.CleanupSummary})";
+            return _pendingStageDirectories.ToArray();
+        }
+
+        return _pendingStageDirectories.Where(IsStagingFolderLocked).ToArray();
+    }
+
+    private static bool IsAmdInstallerRunning()
+    {
+        foreach (var name in AmdInstallerProcessNames)
+        {
+            try
+            {
+                if (Process.GetProcessesByName(name).Length > 0)
+                {
+                    return true;
+                }
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsStagingFolderLocked(string stagingDirectory) =>
+        IsFileLocked(Path.Combine(stagingDirectory, "Setup.exe"))
+        || IsFileLocked(Path.Combine(stagingDirectory, "Bin64", "AMDSoftwareInstaller.exe"));
+
+    private static bool IsFileLocked(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Be conservative when the file cannot be checked.
+            return true;
         }
     }
 
