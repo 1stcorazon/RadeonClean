@@ -56,12 +56,43 @@ jobs:
         shell: pwsh
         run: Get-ChildItem artifacts/publish -Filter *.pdb -Recurse | Remove-Item -Force
 
+      - name: Add release docs and third-party licenses
+        shell: pwsh
+        run: |
+          Copy-Item packaging/PORTABLE-README.txt artifacts/publish/README.txt
+          Copy-Item LICENSE artifacts/publish/LICENSE
+          New-Item -ItemType Directory -Force -Path artifacts/publish/third_party/7zip | Out-Null
+          Invoke-WebRequest -Uri 'https://www.7-zip.org/license.txt' -OutFile artifacts/publish/third_party/7zip/License.txt -UseBasicParsing
+          Copy-Item third_party/7zip/README.md artifacts/publish/third_party/7zip/README.md
+          New-Item -ItemType Directory -Force -Path artifacts/publish/third_party/fluentui-icons | Out-Null
+          Copy-Item third_party/fluentui-icons/LICENSE artifacts/publish/third_party/fluentui-icons/LICENSE
+          Copy-Item third_party/fluentui-icons/README.md artifacts/publish/third_party/fluentui-icons/README.md
+
+      - name: Verify release contents
+        shell: pwsh
+        run: |
+          $required = @(
+            'artifacts/publish/RadeonClean.exe',
+            'artifacts/publish/README.txt',
+            'artifacts/publish/LICENSE',
+            'artifacts/publish/manifests/adrenalin-2026.json',
+            'artifacts/publish/third_party/7zip/7zr.exe',
+            'artifacts/publish/third_party/7zip/7zSD.sfx',
+            'artifacts/publish/third_party/7zip/License.txt'
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path $file)) { throw "Missing release file: $file" }
+          }
+          if (Test-Path 'artifacts/publish/cache') { throw 'The cache folder must not be shipped in the release zip.' }
+
       - name: Zip release folder
         shell: pwsh
-        run: Compress-Archive -Path artifacts/publish -DestinationPath artifacts/RadeonClean-win-x64.zip
+        run: Compress-Archive -Path artifacts/publish/* -DestinationPath "artifacts/RadeonClean-${{ github.ref_name }}-win-x64.zip" -Force
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/RadeonClean-win-x64.zip
+          name: RadeonClean ${{ github.ref_name }}
+          files: artifacts/RadeonClean-${{ github.ref_name }}-win-x64.zip
           generate_release_notes: true
+          fail_on_unmatched_files: true

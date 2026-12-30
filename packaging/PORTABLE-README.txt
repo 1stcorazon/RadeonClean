@@ -1,0 +1,76 @@
+RadeonClean v0.1.0 (portable, Windows 10/11 x64)
+=================================================
+
+RadeonClean trims AMD Radeon driver packages: pick a driver, switch off what you do not need,
+then run AMD Setup directly or create one installer file.
+
+No installation needed. Unzip this folder anywhere writable (for example Downloads or Desktop)
+and run RadeonClean.exe. The .NET runtime is bundled, nothing else has to be installed.
+
+
+First run
+---------
+
+- Windows SmartScreen may warn because RadeonClean.exe is not code-signed yet. Click
+  "More info" and then "Run anyway".
+- RadeonClean keeps its downloaded installers, unpacked drivers and staging files in the
+  "cache" folder inside this same folder (created on first launch). The Build step offers
+  cleanup: created installer files can be cleaned automatically; after a direct run click
+  "Clean up now" once AMD Setup has finished.
+- If you already have graphics drivers installed, uninstall them first with DDU (Display
+  Driver Uninstaller) in Safe Mode. The Driver step has a button for the official DDU page
+  (wagnardsoft.com) and a link to AMD's official download page (amd.com).
+- If Windows has a pending update or restart, AMD Setup stops with Error 206. RadeonClean
+  shows a red warning on the Build step; restart Windows and try again.
+
+
+Supported drivers and GPUs
+--------------------------
+
+- Layout verified against 12 real packages from Adrenalin 24.12.1 through 26.12.1.
+  26.12.1 (WHQL) was installed on a Radeon RX 7700 XT.
+- Adrenalin 25.10.2 and newer: Radeon RX 7000 and RX 9000 series, plus Radeon integrated
+  graphics on Ryzen.
+- Adrenalin 25.9.2 and older: also RX 5000 and RX 6000 series. AMD dropped those cards
+  starting with 25.10.2. For RX 5000 / RX 6000 choose 25.9.2 or 25.9.1 (the app selects
+  25.9.1 automatically for those cards) and older.
+- Not supported: RX 500 / Polaris / Vega and older, AMD Software: Pro Edition, OEM-customized
+  laptop packages, NVIDIA and Intel GPUs.
+- The catalog lists the 30 newest releases from AMD's driver pages. If a package layout does
+  not match, RadeonClean stops with a clear message instead of building a broken installer.
+
+
+Using RadeonClean
+-----------------
+
+1. Driver: choose the best driver for your hardware, pick a version from AMD's list, or
+   browse for a driver installer / extracted folder on your PC. Downloading and unpacking
+   happen automatically and are cached for next time.
+2. Components: switches turned on are kept, switches turned off are removed (AMD Settings,
+   audio parts, Crash Defender, Noise Suppression, NPU, camera, telemetry, and so on).
+   Start with "Recommended" or "Full debloat", or flip individual switches.
+3. Tweaks: optional AMD background tasks. On keeps the task, Off disables it in the
+   installer. All start On; "Safe to turn off" marks the ones without side effects.
+4. Build & install:
+   - "Run installer when ready (fast)" (default) skips 7-Zip repacking: the trimmed files
+     are copied to cache\stage and AMD Setup starts directly. Clean up afterwards with
+     "Clean up now".
+   - "Create installer file (.exe, slow)" packs the trimmed files into one setup file; a
+     "Create & show in folder" button also opens Explorer with the file selected. At the end
+     you can run it or just keep it, with the cleanup switch on by default.
+
+
+Notes
+-----
+
+- RadeonClean only trims the installer package. Signed AMD driver binaries, INF files and
+  catalog signatures are never modified.
+- Only official first-party pages are opened from the app (amd.com and wagnardsoft.com).
+- License: MIT (see LICENSE).
+- Third-party: .NET/WPF (MIT), CommunityToolkit.Mvvm (MIT), 7-Zip 7zr.exe (LGPL 2.1+,
+  unmodified separate executable, license in third_party\7zip\License.txt), 7zSD.sfx from
+  the LZMA SDK (public domain), Fluent UI System Icons (MIT, see
+  third_party\fluentui-icons\LICENSE).
+- RadeonClean is an independent project, not affiliated with, endorsed by or supported by
+  AMD. AMD, Radeon and Adrenalin are trademarks of Advanced Micro Devices, Inc. and are used
+  only to describe compatibility.

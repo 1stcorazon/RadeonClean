@@ -135,6 +135,7 @@ RadeonClean/
 ├─ third_party/fluentui-icons/     MIT license + note for the Fluent UI System Icons used in Icons.xaml
 ├─ scripts/                        fetch-7zip.ps1, make-demo-package.ps1
 ├─ design/logo-proposals/          20 SVG logo proposals + preview sheets (chosen: 06 Open Bowl RC)
+├─ packaging/PORTABLE-README.txt   README.txt shipped inside the release zip
 ├─ .github/workflows/ci.yml        build + test on push/PR; self-contained win-x64 release on v* tags
 ├─ Directory.Build.props           nullable, warnings-as-errors, RollForward Major
 └─ LICENSE                         MIT

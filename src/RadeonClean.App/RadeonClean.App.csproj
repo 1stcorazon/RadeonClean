@@ -33,10 +33,12 @@
 
   <!-- Unmodified 7-Zip tools fetched by scripts/fetch-7zip.ps1 (ignored by git). -->
   <ItemGroup>
-    <None Include="..\..\third_party\7zip\7zr.exe;..\..\third_party\7zip\7zSD.sfx"
-          Link="third_party\7zip\%(Filename)%(Extension)"
-          CopyToOutputDirectory="PreserveNewest"
-          Condition="Exists('..\..\third_party\7zip\7zr.exe')" />
+    <Content Include="..\..\third_party\7zip\7zr.exe" Link="third_party\7zip\7zr.exe"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"
+             Condition="Exists('..\..\third_party\7zip\7zr.exe')" />
+    <Content Include="..\..\third_party\7zip\7zSD.sfx" Link="third_party\7zip\7zSD.sfx"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"
+             Condition="Exists('..\..\third_party\7zip\7zSD.sfx')" />
   </ItemGroup>
 
 </Project>
