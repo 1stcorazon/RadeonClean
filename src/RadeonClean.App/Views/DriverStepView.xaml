@@ -42,7 +42,25 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Text="{Binding GpuSectionNote}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Visibility="{Binding HasGpus, Converter={StaticResource InverseBoolToVisibility}}" />
+                               Visibility="{Binding ShowManualBranchChoice, Converter={StaticResource BoolToVisibility}}" />
+                    <Border Margin="0,8,0,0" Padding="10,8" Background="{DynamicResource MutedSurfaceBrush}" CornerRadius="8"
+                            Visibility="{Binding ShowManualBranchChoice, Converter={StaticResource BoolToVisibility}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="My card uses the RX 5000 / RX 6000 branch" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="For a Radeon RX 5000 or RX 6000 card, or a Ryzen 6000 / 7000 series integrated GPU. Normal after DDU: turn this on to use the RX 6600 page and the win11-a package." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                <TextBlock Text="{Binding ManualRx5000Rx6000Branch, Converter={StaticResource OnOffConverter}}" Width="26" TextAlignment="Right"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />
+                                <ToggleButton Style="{StaticResource WinUISwitch}" IsChecked="{Binding ManualRx5000Rx6000Branch, Mode=TwoWay}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </StackPanel>
             </Border>
 

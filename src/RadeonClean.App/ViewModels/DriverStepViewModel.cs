@@ -46,6 +46,7 @@ public sealed class DriverReleaseItemViewModel(DriverRelease release)
 public sealed partial class DriverStepViewModel : ObservableObject
 {
     private readonly IDriverCatalog _catalog;
+    private int _catalogLoadVersion;
 
     public DriverStepViewModel(IGpuDetector gpuDetector, IDriverCatalog catalog)
     {
@@ -72,13 +73,50 @@ public sealed partial class DriverStepViewModel : ObservableObject
 
     // ---- AMD publishes separate packages for RX 5000 / RX 6000 and RX 7000 / RX 9000 ----
 
-    public AmdDriverBranch GpuBranch => DriverCompatibility.BranchForGpus(Gpus);
+    public bool HasDetectedAmdGpu => Gpus.Any(gpu => gpu.IsAmd);
+
+    /// <summary>True when no AMD GPU was identified (common after DDU): offer the branch switch.</summary>
+    public bool ShowManualBranchChoice => !HasDetectedAmdGpu;
+
+    [ObservableProperty]
+    private bool _manualRx5000Rx6000Branch;
+
+    partial void OnManualRx5000Rx6000BranchChanged(bool value)
+    {
+        OnPropertyChanged(nameof(GpuBranch));
+        OnPropertyChanged(nameof(IsRx5000Or6000Gpu));
+        OnPropertyChanged(nameof(CatalogBranchNote));
+        _ = LoadCatalogAsync();
+    }
+
+    public AmdDriverBranch GpuBranch =>
+        ManualRx5000Rx6000Branch
+            ? AmdDriverBranch.Rx5000Rx6000
+            : DriverCompatibility.BranchForGpus(Gpus);
 
     public bool IsRx5000Or6000Gpu => GpuBranch == AmdDriverBranch.Rx5000Rx6000;
 
-    public string CatalogBranchNote => IsRx5000Or6000Gpu
-        ? "Showing AMD's Radeon RX 5000 / RX 6000 driver branch (RX 6600 page). AMD publishes a separate package for these cards with the same Adrenalin version numbers."
-        : "Showing AMD's Radeon RX 7000 / RX 9000 driver branch (RX 7600 page).";
+    public string CatalogBranchNote
+    {
+        get
+        {
+            if (ShowManualBranchChoice)
+            {
+                return ManualRx5000Rx6000Branch
+                    ? "Using AMD's Radeon RX 5000 / RX 6000 driver branch (RX 6600 page) as selected."
+                    : "No AMD GPU model detected (normal after DDU). Using the Radeon RX 7000 / RX 9000 branch (RX 7600 page) by default; turn on the RX 5000 / RX 6000 switch if that is your card.";
+            }
+
+            if (IsRx5000Or6000Gpu)
+            {
+                return Gpus.Any(DriverCompatibility.IsRx5000Or6000)
+                    ? "Showing AMD's Radeon RX 5000 / RX 6000 driver branch (RX 6600 page). AMD publishes a separate package for these cards with the same Adrenalin version numbers."
+                    : "Showing AMD's Radeon RX 5000 / RX 6000 driver branch (RX 6600 page), which also covers Ryzen 6000 / 7000 series integrated graphics.";
+            }
+
+            return "Showing AMD's Radeon RX 7000 / RX 9000 driver branch (RX 7600 page).";
+        }
+    }
 
     // ---- source modes ----
 
@@ -172,18 +210,24 @@ public sealed partial class DriverStepViewModel : ObservableObject
 
     public async Task LoadCatalogAsync()
     {
-        if (IsCatalogLoading)
-        {
-            return;
-        }
-
+        // Branch toggles can start a new load while an older request is still running; only the
+        // newest request may update the list.
+        var version = ++_catalogLoadVersion;
+        var branch = GpuBranch;
         IsCatalogLoading = true;
+        BestRelease = null;
+        SelectedRelease = null;
         CatalogError = null;
         HasCatalogError = false;
         CatalogStatus = "Loading available drivers from amd.com…";
         try
         {
-            var releases = await _catalog.GetReleasesAsync(GpuBranch);
+            var releases = await _catalog.GetReleasesAsync(branch);
+            if (version != _catalogLoadVersion)
+            {
+                return;
+            }
+
             Releases.Clear();
             foreach (var release in releases)
             {
@@ -200,14 +244,22 @@ public sealed partial class DriverStepViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            if (version != _catalogLoadVersion)
+            {
+                return;
+            }
+
             CatalogError = "Could not load the AMD driver catalog: " + ex.Message + " Check your internet connection, press Refresh, or browse for a driver on this PC.";
             HasCatalogError = true;
             CatalogStatus = "Catalog unavailable.";
         }
         finally
         {
-            IsCatalogLoading = false;
-            OnPropertyChanged(nameof(CanProceed));
+            if (version == _catalogLoadVersion)
+            {
+                IsCatalogLoading = false;
+                OnPropertyChanged(nameof(CanProceed));
+            }
         }
     }
 

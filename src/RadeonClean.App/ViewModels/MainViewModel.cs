@@ -703,6 +703,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            // AMD publishes separate win11-a (RX 5000 / RX 6000) and win11-b (RX 7000 / RX 9000)
+            // packages. Stop before building if the chosen package has no driver for the card;
+            // otherwise AMD Setup fails later with Error 182 (unsupported hardware).
+            var compatibilityError = DriverPackageCompatibility.ValidateForGpus(packageRoot, DriverStep.Gpus);
+            if (compatibilityError is not null)
+            {
+                ErrorMessage = compatibilityError;
+                return;
+            }
+
             _manifest = matchedManifest;
             _inspection = matchedInspection;
             _packageRoot = packageRoot;

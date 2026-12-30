@@ -5,40 +5,44 @@ Pick a driver, turn off what you don't want, choose your tweaks, then run AMD Se
 
 > Working title. RadeonClean is an independent, MIT-licensed open-source project and is **not affiliated with, endorsed by, or supported by AMD**. "AMD", "Radeon", "Adrenalin" are trademarks of Advanced Micro Devices, Inc. and are used only to describe compatibility.
 
-## Status: early (v0.1.1)
+## Status: early (v0.1.2)
 
 The architecture, core pipeline, the four-step wizard shell, the live AMD driver catalog and a first real Adrenalin manifest are in place and tested.
 Next up: validating trimmed installs on real hardware, install monitoring and post-install tweaks.
 
 ## Supported drivers and GPUs
 
-AMD publishes **two packages with the same Adrenalin version number**:
+AMD publishes **two packages with the same Adrenalin version number**, split by GPU generation across both discrete cards and Ryzen integrated graphics:
 
-- **RX 7000 / RX 9000 branch** (`win11-b` package, listed on AMD's RX 7600, RX 7800 XT, RX 7900 XTX and RX 9070 XT pages): Radeon RX 7000 and RX 9000 series, plus Radeon integrated graphics. For Adrenalin 26.12.1 the file is 983 MB.
-- **RX 5000 / RX 6000 branch** (`win11-a` package, listed on AMD's RX 6600, RX 6800 XT and RX 5700 XT pages): Radeon RX 5000 and RX 6000 series. For Adrenalin 26.12.1 the file is 956 MB.
+- **RX 7000 / RX 9000 branch** (`win11-b` package, listed on AMD's RX 7600, RX 7800 XT, RX 7900 XTX and RX 9070 XT pages): Radeon RX 7000 and RX 9000 series, plus newer Ryzen integrated graphics (Phoenix, Strix, Strix Halo, Krackan). For Adrenalin 26.12.1 the file is 983 MB.
+- **RX 5000 / RX 6000 branch** (`win11-a` package, listed on AMD's RX 6600, RX 6750 XT, RX 6800 XT and RX 5700 XT pages): Radeon RX 5000 and RX 6000 series, plus Ryzen 6000 / 7000 era integrated graphics (Rembrandt, Raphael, DragonRange, Granite Ridge, Mendocino). For Adrenalin 26.12.1 the file is 956 MB.
 
-RadeonClean detects the GPU family and fetches the matching branch automatically. **Best driver for my hardware** picks that branch's newest recommended WHQL release, currently **Adrenalin 26.12.1** for both branches. RX 5000 and RX 6000 cards are **not** capped at older versions: 26.12.1 is their latest driver too, it simply comes from the `win11-a` download.
+RadeonClean detects the GPU family and fetches the matching branch automatically. Detection reads the adapter name and PCI device ID, and also looks up AMD display devices under `Enum\PCI`, so it still identifies an RX 6750 XT or RX 6600 after DDU when Windows shows "Microsoft Basic Display Adapter". If no AMD GPU can be identified, the Driver step offers a manual RX 5000 / RX 6000 branch switch. When both a discrete card and an integrated GPU are present, the discrete card decides the branch. **Best driver for my hardware** picks that branch's newest recommended WHQL release, currently **Adrenalin 26.12.1** for both branches. RX 5000 and RX 6000 cards are **not** capped at older versions: 26.12.1 is their latest driver too, it simply comes from the `win11-a` download.
+
+Before the Components step, RadeonClean also parses the package's display INF and checks that it lists the detected GPU's PCI device ID. If a wrong-branch package is chosen (for example a local `win11-b` file for an RX 6750 XT), the app stops with an explanation of AMD Error 182 (unsupported hardware) instead of building or launching an installer that AMD Setup will reject.
 
 | Branch and driver versions tested | Radeon GPUs listed in the package INF | RadeonClean status |
 |---|---|---|
-| **RX 7000 / RX 9000 branch, 26.11.2 and 26.12.1** (`win11-b`) | RX 7000, RX 9000, Radeon integrated graphics | Layout verified. **26.12.1 installed on an RX 7700 XT**; 26.11.2 verified by the automated real-package test |
+| **RX 7000 / RX 9000 branch, 26.11.2 and 26.12.1** (`win11-b`) | RX 7000, RX 9000, newer Ryzen integrated graphics | Layout verified. **26.12.1 installed on an RX 7700 XT**; 26.11.2 verified by the automated real-package test |
 | **RX 7000 / RX 9000 branch, older unified releases** (tested 24.12.1, 25.3.1, 25.8.1, 25.9.2, 25.10.2, 25.12.1, 26.1.1, 26.2.2, 26.3.1, 26.5.1) | RX 7000 / RX 9000; releases up to 25.9.2 also include RX 5000 / RX 6000 | Layout verified |
-| **RX 5000 / RX 6000 branch, 26.11.2 and 26.12.1** (`win11-a`) | RX 5000, RX 6000 | Layout verified: Recommended plan passes, tweak task XMLs present, vendor manifest patching valid |
-| RX 500 / Polaris / Vega / older, Pro Edition, OEM laptop packages | Not in these packages | Not supported |
+| **RX 5000 / RX 6000 branch, 26.11.2 and 26.12.1** (`win11-a`) | RX 5000, RX 6000, Ryzen 6000 / 7000 era integrated graphics | Layout verified: Recommended plan passes, tweak task XMLs present, vendor manifest patching valid; INF device-ID check verified (`73DF`, `164E`) |
+| RX 500 / Polaris / Vega / older, Pro Edition, OEM laptop packages | Not covered by this manifest | Not supported |
 
 ### Which driver for which GPU
 
 - **Radeon RX 7000 or RX 9000:** RadeonClean uses AMD's RX 7600 product pages, which list the `win11-b` package. The best-driver pick and every catalog entry download that branch (current recommended: Adrenalin 26.12.1, 983 MB).
-- **Radeon RX 5000 or RX 6000:** RadeonClean detects the card and switches to AMD's RX 6600 product pages, which list the separate `win11-a` package for these GPUs. The best-driver pick and every catalog entry download that branch (current recommended: Adrenalin 26.12.1, 956 MB).
-- **Radeon integrated graphics on Ryzen:** the RX 7600 branch is used by default. Laptop users should review the NPU and Camera/ISP switches (Recommended removes them).
-- **Anything else:** legacy branches (RX 500 / Polaris / Vega and older), Pro Edition packages and OEM-customized laptop packages are not covered. A local package can still be tried with Browse for drivers on my PC; if its layout does not match, the app stops with "No manifest matched this package layout" instead of producing a broken installer.
+- **Radeon RX 5000 or RX 6000:** RadeonClean detects the card and switches to AMD's RX 6600 product pages, which list the separate `win11-a` package for these GPUs (the RX 6750 XT page lists the same `win11-a` file). The best-driver pick and every catalog entry download that branch (current recommended: Adrenalin 26.12.1, 956 MB).
+- **Ryzen integrated graphics:** Ryzen 6000 / 7000 era integrated GPUs (Rembrandt, Raphael, DragonRange, Granite Ridge, Mendocino) use the RX 6600 `win11-a` branch; Ryzen 7040 / 8040 and newer integrated GPUs (Phoenix, Strix, Strix Halo, Krackan) use the RX 7600 `win11-b` branch. RadeonClean picks this from the PCI device ID. Laptop users should review the NPU and Camera/ISP switches (Recommended removes them).
+- **Discrete card plus integrated GPU:** the discrete card decides the branch, so an RX 7700 XT next to a Raphael iGPU still gets `win11-b`. An iGPU from the other branch never blocks the package that supports the discrete card.
+- **Anything else:** legacy branches (RX 500 / Polaris / Vega and older), Pro Edition packages and OEM-customized laptop packages are not covered. A local package can still be tried with Browse for drivers on my PC; if its layout does not match, the app stops with "No manifest matched this package layout" instead of producing a broken installer, and if its display INF has no entry for the detected GPU, the app stops with the Error 182 explanation.
 
 ### How this was verified
 
 - **Layout verification (14 packages):** for each tested package, the manifest detects the layout, maps every component folder (missing optional folders simply show "not found"), the Recommended plan succeeds with zero issues, all four tweak task XMLs exist, and patching copies of the real `InstallManifest.json` and `InstallLegacy.json` produces valid JSON with only the excluded package entries removed.
-- **GPU series verification:** the display INF of each package was parsed for RX 5000 / RX 6000 / RX 7000 / RX 9000 model strings and PCI device IDs.
-  - RX 7600 `win11-b` packages: RX 7000 IDs (`744C`, `747E`, `7480`) and RX 9000 IDs (`7550`, `7590`) are present; RX 5000 / RX 6000 IDs (`731F`, `73BF`, `73DF`, `73FF`, `743F`) are absent from 25.10.2 onward and present in 25.9.2 and older packages.
-  - RX 6600 `win11-a` packages (26.11.2 and 26.12.1): RX 5000 / RX 6000 IDs (`731F`, `7340`, `73BF`, `73DF`, `73FF`, `743F`) and RX 5000 / RX 6000 model names are present; RX 7000 / RX 9000 IDs and names are absent.
+- **GPU series verification:** the display INF of each package was parsed for RX 5000 / RX 6000 / RX 7000 / RX 9000 model strings, Ryzen integrated GPU device IDs and PCI device IDs.
+  - RX 7600 `win11-b` packages (26.11.2 and 26.12.1): RX 7000 IDs (`7448`, `744C`, `7470`, `747E`, `7480`, `7489`), RX 9000 IDs (`7550`, `7551`, `7590`) and newer Ryzen integrated IDs (`15BF`, `15C8`, `150E`, `1586`, `1114`, `1902`) are present. RX 5000 / RX 6000 IDs (`731F`, `73BF`, `73DF`, `73FF`, `743F`) are absent from 25.10.2 onward and present in 25.9.2 and older packages. The 26.12.1 `win11-b` INF has **zero entries for `73DF` (RX 6750 XT / RX 6700 XT)**; installing that package on an RX 6750 XT is what makes AMD Setup show Error 182.
+  - RX 6600 `win11-a` packages (26.11.2 and 26.12.1): RX 5000 / RX 6000 IDs (`7312`, `731F`, `7340`, `73BF`, `73DF`, `73FF`, `743F`) and model names are present, including 49 `73DF` entries with generic `PCI\VEN_1002&DEV_73DF&REV_x` fallbacks for every board partner. Ryzen 6000 / 7000 era integrated IDs (`164E`, `1681`, `13C0`, `1506`) are present; RX 7000 / RX 9000 IDs and newer Ryzen integrated IDs are absent.
+- **Wrong-branch protection:** the automated tests run the INF compatibility check against both real 26.12.1 packages: the RX 6750 XT (`73DF`) is accepted by `win11-a` and rejected by `win11-b` with an Error 182 explanation, and the RX 7700 XT (`747E`) is accepted by `win11-b` and rejected by `win11-a`. RX 7700 XT plus Raphael iGPU still accepts `win11-b`.
 - **Actual installation:** verified with **Adrenalin 26.12.1 (`win11-b`) on a Radeon RX 7700 XT**. The RX 5000 / RX 6000 `win11-a` packages were validated at the package, layout and INF level, not installed on an RX 5000 / RX 6000 card here.
 - **Extra files and missing parts:** RX 7000 / RX 9000 packages from 24.12.1 through 25.9.2 contain a few extra files the manifest does not map (RadeonLED, USBCPDFW, AMDDIME, I2STDM audio); the RX 5000 / RX 6000 `win11-a` packages contain three RadeonLED files. They are always kept and never slimmed. Some optional switches show "not found in this package" when that version lacks the component (for example HD Audio Controller Extension or the Visual C++ runtime in several 25.x packages).
 - **Catalog pages:** RX 7000 / RX 9000 releases come from AMD's RX 7600 current and previous pages; RX 5000 / RX 6000 releases come from AMD's RX 6600 current and previous pages. Both currently list the 30 newest releases, 25.3.1 through 26.12.1.
@@ -50,9 +54,9 @@ RadeonClean detects the GPU family and fetches the matching branch automatically
 - **Windows 11 style top bar with app icon:** a compact single-row top bar with the RadeonClean app icon aligned with the title, the status badge and the theme button. The mark is **Open Bowl RC**: a white R on an AMD red (`#ED1C24`) rounded square tile, with the bowl opening into a C. The same app icon is embedded in the exe so the title bar and taskbar show it too.
 - **WinUI switches instead of checkboxes:** Components and Tweaks use Windows 11 toggle switches with **On / Off** labels and the same meaning everywhere: **On keeps it, Off deletes/disables it**. For components, Off removes the part from the package; for tweaks, Off disables the matching AMD background task in the installer and On keeps the task as AMD ships it. All tweaks start **On** (kept) so nothing is disabled unless the user turns it off. Tweak badges say **Safe to turn off** for the verified picks and **Only turn off if needed** for the advanced helper-tasks tweak.
 - **Icons:** every component and tweak card has a Fluent UI System Icon on the left (Windows 11 style), and the Driver step uses icons for the detected GPU, the three driver sources, the best-match panel, the refresh and browse buttons and the info line. The manifest picks component/tweak icons with `"icon": "shield"` style names; unknown names fall back to a neutral cube.
-- **GPU detection:** lists display adapters from the Windows display class registry key and flags AMD adapters (PCI vendor `1002`).
+- **GPU detection (DDU-safe):** lists display adapters from the Windows display class registry key, flags AMD adapters (PCI vendor `1002`), and falls back to AMD display devices under `Enum\PCI` by hardware ID. After DDU, when Windows shows "Microsoft Basic Display Adapter", the app still recognizes the Radeon and picks the right branch. If no AMD GPU can be identified, the Driver step offers a manual RX 5000 / RX 6000 branch switch.
 - **Three driver sources (NVCleanstall-style):**
-  - **Best driver for my hardware:** automatically picks the right AMD driver branch for the detected GPU (RX 5000 / RX 6000 cards use the RX 6600 `win11-a` branch, RX 7000 / RX 9000 use the RX 7600 `win11-b` branch), downloads its newest WHQL package from amd.com, verifies it, and unpacks it with 7-Zip.
+  - **Best driver for my hardware:** automatically picks the right AMD driver branch for the detected GPU (RX 5000 / RX 6000 cards and Ryzen 6000 / 7000 era integrated graphics use the RX 6600 `win11-a` branch; RX 7000 / RX 9000 cards and Ryzen 7040 / 8040 and newer integrated graphics use the RX 7600 `win11-b` branch), downloads its newest WHQL package from amd.com, verifies it, and unpacks it with 7-Zip. The unpacked package's display INF is checked against the detected GPU's PCI device ID before continuing, so a wrong-branch package is stopped with an Error 182 explanation instead of reaching AMD Setup.
   - **Choose a driver version:** live list of current and previous AMD Adrenalin releases scraped from AMD's product pages (WHQL / Optional badges, release date, size, newest first).
   - **Browse for drivers on my PC:** pick an already-extracted package folder, or an installer `.exe` from disk.
 - **Download and extraction progress + cache:** a progress bar in the footer sits right under the download status text, which shows percentage, downloaded size, total size and the live download speed (for example `Downloading Adrenalin 26.12.1 WHQL… 36% (356.22 MB of 983.06 MB, 24.5 MB/s)`), and also shows 7-Zip unpack progress.
@@ -76,14 +80,14 @@ RadeonClean detects the GPU family and fetches the matching branch automatically
 - **Plan validation:** required components can't be removed, missing dependencies are reported, unknown ids rejected.
 - **Staging + repacking:** copies only kept files, applies manifest filters and tweaks to the staged copy, creates a `.7z` with `7zr.exe` and wraps it with the `7zSD.sfx` installer module into a single setup `.exe`, with SHA-256 of the output.
 - **Resumable downloader** (`DriverDownloader`): HTTP Range resume, progress, SHA-256 verification, skip-if-already-verified.
-- **109 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, AMD page parser tests, separate RX 7600 / RX 6600 catalog branch tests, download reuse, portable cache location and cache cleanup tests, opt-in real-package layout tests via `RADEONCLEAN_PACKAGE_DIR` and `RADEONCLEAN_PACKAGE_DIR_RX6000`, and an opt-in saved-page parser test via `RADEONCLEAN_AMD_PAGES_DIR`).
+- **139 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, AMD page parser tests, separate RX 7600 / RX 6600 catalog branch tests, GPU name / PCI device-ID / integrated-graphics branch mapping tests, display-INF compatibility tests for Error 182, download reuse, portable cache location and cache cleanup tests, opt-in real-package layout tests via `RADEONCLEAN_PACKAGE_DIR` and `RADEONCLEAN_PACKAGE_DIR_RX6000`, and an opt-in saved-page parser test via `RADEONCLEAN_AMD_PAGES_DIR`).
 
 **Next milestones**
 
 1. **Real-world install validation:** build a trimmed package for Adrenalin 26.12.1 and verify it installs cleanly in a VM snapshot; adjust the manifest if AMD's setup expects removed packages.
 2. **More tweak actions:** post-install registry and service actions next to the build-time scheduled-task tweaks (the manifest schema and build plan already carry tweak selections).
 3. **Install monitor:** watch the launched AMD `Setup.exe` and show progress like NVCleanstall does.
-4. **Per-GPU catalog pages:** the catalog currently reads AMD's evergreen RX 7600 pages (AMD ships one unified package for modern Radeon GPUs); add product-specific pages for legacy cards.
+4. **More GPU coverage:** the catalog covers AMD's two current branches through the RX 7600 and RX 6600 pages; add legacy branches (RX 500 / Polaris / Vega), Pro Edition and OEM laptop packages.
 5. **Polish:** screenshots and code signing (SignPath / cert) for SmartScreen reputation.
 
 ## Quick start
@@ -126,8 +130,8 @@ RadeonClean/
 │  │  ├─ Staging/                  PackageStager (copy kept files), ManifestPatcher (strip vendor manifest entries), TweakApplier (task XML tweaks)
 │  │  ├─ Packaging/                SevenZipRunner, ProcessRunner, SfxConfig, SfxPackageWriter, InstallerBuilder
 │  │  ├─ Download/                 DriverDownloader (resume + SHA-256), DownloadCache (reuse existing installers)
-│  │  ├─ Catalog/                  IDriverCatalog, JsonDriverCatalog, AmdDriverCatalog + AmdDriverPageParser (RX 7600 and RX 6600 branches), DriverCompatibility (GPU to branch mapping)
-│  │  ├─ Platform/                 IGpuDetector + WindowsGpuDetector (registry)
+│  │  ├─ Catalog/                  IDriverCatalog, JsonDriverCatalog, AmdDriverCatalog + AmdDriverPageParser (RX 7600 and RX 6600 branches), DriverCompatibility (GPU to branch mapping), DriverPackageCompatibility (display INF vs detected GPU check)
+│  │  ├─ Platform/                 IGpuDetector + WindowsGpuDetector (display class + Enum\PCI fallback), AmdPciIds (RX 5000 / RX 6000 and RX 7000 / RX 9000 device IDs)
 │  │  └─ Util/                     Hashing, CacheCleanup (downloads / extract / stage cleanup), CacheLocations (portable cache next to exe, fallback to %LOCALAPPDATA%)
 │  └─ RadeonClean.App/             net10.0-windows WPF app (CommunityToolkit.Mvvm)
 │     ├─ ViewModels/               MainViewModel + step view-models
