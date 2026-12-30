@@ -141,7 +141,7 @@ resource key `IconPascalCase` and looks it up in `src/RadeonClean.App/Themes/Ico
 
 `box`, `cube`, `desktop`, `shield`, `mic`, `speaker_1`, `speaker_2`, `tv`, `laptop`, `games`,
 `sparkle`, `camera`, `usb_plug`, `settings`, `code`, `gauge`, `data_usage`, `arrow_sync`,
-`shield_checkmark`, `link`
+`shield_checkmark`, `link`, `weather_moon`, `weather_sunny`, `wrench`
 
 Unknown or empty names fall back to `cube`, so adding a new icon is just adding its geometry
 resource and using the matching name.
@@ -150,19 +150,23 @@ resource and using the matching name.
 
 Tweaks are user-enabled switches: shipped tweaks all use `"defaultEnabled": false` so nothing is
 applied unless the user turns that switch on. Titles name the task instead of starting with
-"Disable" ("AMD auto-update background tasks", "User Experience Program tasks", "AMD Link tasks").
+"Disable" ("AMD auto-update background tasks", "User Experience Program tasks", "AMD Link tasks",
+"AMD helper tasks"). Recommended tweaks show a "Recommended to turn on" badge; tweaks with
+`"recommended": false` show "Only if needed" and should explain the trade-offs in their
+description.
 
 `action: "scheduledTaskDisable"` is applied during the build to the staged copy of the package:
 for every file in the semicolon-separated `parameters.files` list, the task XML's
 `Task/Settings/Enabled` element is set to `false` (trigger-level `Enabled` elements are left
 alone). Missing files are skipped. The extracted source folder is never modified.
 
-The shipped `adrenalin-2026.json` only offers the three verified task tweaks above. The remaining
-AMD helper tasks (`EnableWindowsDriverSearch`, `AMDScoSupportTypeUpdate`, `AMDUWPLauncher`) are
-not offered: their task XMLs and `InstallManagerApp.exe` show hardware- or feature-specific work
-(Bluetooth SCO support type on certain AMD laptops, Windows driver update search, launching the
-AMD UWP app), so they must not be disabled blindly. Do not add a tweak for a task before its
-effect has been verified.
+The shipped `adrenalin-2026.json` offers a fourth opt-in tweak, **AMD helper tasks**
+(`EnableWindowsDriverSearch`, `AMDScoSupportTypeUpdate`, `AMDUWPLauncher`), with
+`"recommended": false` and `"defaultEnabled": false`. Its description explains why it is marked
+"Only if needed": the task XMLs and `InstallManagerApp.exe` show hardware- or feature-specific
+work (Bluetooth SCO support type on certain AMD laptops, Windows driver update search, launching
+the AMD UWP app). Keep such explanations in the description for any advanced tweak so users can
+decide before enabling it.
 
 All other actions (`notImplemented`, `registryValue`, `serviceDisable`, `fileWrite`) are shown in
 the UI and recorded in the build plan, but are not applied automatically yet.

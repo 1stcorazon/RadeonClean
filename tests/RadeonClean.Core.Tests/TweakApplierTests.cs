@@ -48,6 +48,36 @@ public class TweakApplierTests
     }
 
     [Fact]
+    public void TaskFileDeclaringUtf16ButStoredAsAsciiIsStillDisabled()
+    {
+        using var temp = new TempDir();
+        // AMDUWPLauncher.xml in real AMD packages declares UTF-16 while being plain ASCII bytes.
+        var path = temp.Write("Config/AMDUWPLauncher.xml", """
+        <?xml version="1.0" encoding="UTF-16"?>
+        <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+          <Triggers>
+            <LogonTrigger>
+              <Enabled>true</Enabled>
+            </LogonTrigger>
+          </Triggers>
+          <Settings>
+            <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+            <Enabled>true</Enabled>
+            <Hidden>true</Hidden>
+          </Settings>
+        </Task>
+        """);
+
+        var results = TweakApplier.Apply(temp.Path, [TaskTweak("Config/AMDUWPLauncher.xml")]);
+
+        Assert.Equal(1, Assert.Single(results).FilesModified);
+        var document = XDocument.Load(path);
+        XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        Assert.Equal("false", document.Root!.Element(ns + "Settings")!.Element(ns + "Enabled")!.Value);
+        Assert.Equal("true", document.Root.Element(ns + "Triggers")!.Element(ns + "LogonTrigger")!.Element(ns + "Enabled")!.Value);
+    }
+
+    [Fact]
     public void InsertsEnabledFalseBeforeHiddenWhenMissing()
     {
         using var temp = new TempDir();

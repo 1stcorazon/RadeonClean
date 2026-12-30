@@ -13,7 +13,7 @@
         <StackPanel Grid.Row="0">
             <TextBlock Style="{StaticResource SectionTitle}" Text="Tweaks" />
             <TextBlock Style="{StaticResource SubtitleText}"
-                       Text="All tweaks are off by default. Turn on the ones you want: each switch applies that tweak while the installer is built." />
+                       Text="All tweaks are off by default. Turn on the ones you want: 'Recommended to turn on' marks the safe picks." />
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -40,7 +40,11 @@
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                                             <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Background="{DynamicResource SuccessBgBrush}"
                                                     Visibility="{Binding Recommended, Converter={StaticResource BoolToVisibility}}">
-                                                <TextBlock Text="Recommended" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                                                <TextBlock Text="Recommended to turn on" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Background="{DynamicResource AccentSoftBrush}"
+                                                    Visibility="{Binding Recommended, Converter={StaticResource InverseBoolToVisibility}}">
+                                                <TextBlock Text="Only if needed" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                                             </Border>
                                             <Border Style="{StaticResource Badge}" Margin="6,0,0,0">
                                                 <TextBlock Text="{Binding Group}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />

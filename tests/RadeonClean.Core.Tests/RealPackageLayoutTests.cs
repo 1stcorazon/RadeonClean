@@ -140,7 +140,7 @@ public class RealPackageLayoutTests
         // Tweaks: all off by default, positive titles describing the task, and each offered tweak
         // is tested by applying it to a copy: Settings/Enabled becomes false while trigger Enabled
         // values stay alone.
-        Assert.Equal(3, manifest.Tweaks.Count);
+        Assert.Equal(4, manifest.Tweaks.Count);
         Assert.All(manifest.Tweaks, t => Assert.Equal(TweakActionKind.ScheduledTaskDisable, t.Action));
         Assert.All(manifest.Tweaks, t => Assert.False(t.DefaultEnabled, $"Tweak '{t.Id}' must be off by default."));
         Assert.All(manifest.Tweaks, t => Assert.False(t.Title.StartsWith("Disable", StringComparison.OrdinalIgnoreCase),
@@ -148,13 +148,15 @@ public class RealPackageLayoutTests
         Assert.All(manifest.Tweaks, t => Assert.False(string.IsNullOrWhiteSpace(t.Icon), $"Tweak '{t.Id}' needs an icon."));
         Assert.All(manifest.Components, c => Assert.False(string.IsNullOrWhiteSpace(c.Icon), $"Component '{c.Id}' needs an icon."));
 
-        // The remaining AMD helper tasks are hardware or feature specific (Bluetooth SCO support,
-        // Windows driver search, UWP launcher) and stay out of the shipped manifest until verified.
-        Assert.DoesNotContain(manifest.Tweaks, t =>
-            t.Parameters.TryGetValue("files", out var files) &&
-            (files.Contains("EnableWindowsDriverSearch", StringComparison.OrdinalIgnoreCase) ||
-             files.Contains("AMDScoSupportTypeUpdate", StringComparison.OrdinalIgnoreCase) ||
-             files.Contains("AMDUWPLauncher", StringComparison.OrdinalIgnoreCase)));
+        // The remaining AMD helper tasks are offered as an opt-in, not recommended tweak whose
+        // description explains the trade-offs (Bluetooth SCO audio, UWP launcher, driver search).
+        var helperTweak = manifest.Tweaks.Single(t => t.Id == "amd-helper-tasks");
+        Assert.False(helperTweak.Recommended);
+        Assert.False(helperTweak.DefaultEnabled);
+        Assert.Contains("EnableWindowsDriverSearch", helperTweak.Parameters["files"], StringComparison.Ordinal);
+        Assert.Contains("AMDScoSupportTypeUpdate", helperTweak.Parameters["files"], StringComparison.Ordinal);
+        Assert.Contains("AMDUWPLauncher", helperTweak.Parameters["files"], StringComparison.Ordinal);
+        Assert.Contains("Bluetooth", helperTweak.Description, StringComparison.OrdinalIgnoreCase);
 
         using var configCopy = new TempDir();
         foreach (var relative in manifest.Tweaks.SelectMany(t => t.Parameters["files"].Split(';', StringSplitOptions.RemoveEmptyEntries)))

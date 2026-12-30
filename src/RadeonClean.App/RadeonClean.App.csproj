@@ -9,7 +9,14 @@
     <Version>0.1.0</Version>
     <Product>RadeonClean</Product>
     <Description>Slim AMD Radeon driver packages in a natural, NVCleanstall-style flow.</Description>
+    <ApplicationIcon>Assets\RadeonClean.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <!-- App icon shown in the header, title bar and taskbar. -->
+  <ItemGroup>
+    <Resource Include="Assets\RadeonClean.ico" />
+    <Resource Include="Assets\RadeonCleanLogo.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />

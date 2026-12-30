@@ -34,7 +34,10 @@ public static class ThemeManager
         ThemeChanged?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>Enables or disables the dark window title bar (Windows 10 2004+ / Windows 11).</summary>
+    /// <summary>
+    /// Keeps the native window chrome in sync: dark or light title bar (Windows 10 2004+),
+    /// rounded corners and Mica backdrop on Windows 11 (silently ignored on older builds).
+    /// </summary>
     public static void ApplyWindowChrome(Window window)
     {
         if (!OperatingSystem.IsWindows())
@@ -57,6 +60,16 @@ public static class ThemeManager
             {
                 _ = DwmSetWindowAttribute(handle, UseImmersiveDarkModeBefore20H1, ref value, sizeof(int));
             }
+
+            const int WindowCornerPreference = 33; // DWMWA_WINDOW_CORNER_PREFERENCE
+            const int RoundCorners = 2; // DWMWCP_ROUND
+            var cornerPreference = RoundCorners;
+            _ = DwmSetWindowAttribute(handle, WindowCornerPreference, ref cornerPreference, sizeof(int));
+
+            const int SystemBackdropType = 38; // DWMWA_SYSTEMBACKDROP_TYPE
+            const int MicaBackdrop = 2; // DWMSBT_MAINWINDOW
+            var backdropType = MicaBackdrop;
+            _ = DwmSetWindowAttribute(handle, SystemBackdropType, ref backdropType, sizeof(int));
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         {

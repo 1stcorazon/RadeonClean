@@ -13,8 +13,9 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
 **Working today**
 
 - **WPF wizard (MVVM):** Driver → Components → Tweaks → Build & install, with live plan preview, validation and error reporting.
-- **Windows 11 look (WinUI style), dark & light:** every surface, card, button, input, scrollbar and switch follows the Windows 11 (WinUI) palette and shapes with the red accent kept; dark is the default and the **Dark mode** switch in the header changes the theme live (the title bar follows).
-- **WinUI switches instead of checkboxes:** Components and Tweaks use Windows 11 toggle switches with **On / Off** labels. For components, On = keep and Off = remove. For tweaks, all switches start off; turning one on applies that tweak (for example, AMD's auto-update background tasks are turned off) and off leaves AMD's default behaviour.
+- **Windows 11 look (WinUI style), dark & light:** every surface, card, button, input, scrollbar and switch follows the Windows 11 (WinUI) palette and shapes with the red accent kept; dark is the default and a **moon / sun icon button** in the top bar switches the theme live (the title bar, rounded corners and Mica backdrop follow on Windows 11).
+- **Windows 11 style top bar with app icon:** a compact single-row top bar with the RadeonClean app icon aligned with the title, the status badge and the theme button. The same app icon is embedded in the exe so the title bar and taskbar show it too.
+- **WinUI switches instead of checkboxes:** Components and Tweaks use Windows 11 toggle switches with **On / Off** labels. For components, On = keep and Off = remove. For tweaks, all switches start off; turning one on applies that tweak (for example, AMD's auto-update background tasks are turned off) and off leaves AMD's default behaviour. Tweak badges say **Recommended to turn on** for the safe picks and **Only if needed** for the advanced helper-tasks tweak.
 - **Icons:** every component and tweak card has a Fluent UI System Icon on the left (Windows 11 style); the manifest picks it with `"icon": "shield"` style names. Unknown names fall back to a neutral cube.
 - **GPU detection:** lists display adapters from the Windows display class registry key and flags AMD adapters (PCI vendor `1002`).
 - **Three driver sources (NVCleanstall-style):**
@@ -30,11 +31,11 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
 - **Presets (only two), managing display parts too:** quick-selection pills above the component list: **Recommended** (default; keeps the display driver core, monitor audio support, AMD Settings and the audio parts; removes telemetry, NPU, camera/ISP, Ryzen Master SDK, AMD Crash Defender, AMD Noise Suppression and AMD Controller Emulation) and **Full debloat** (keeps only installer framework, display driver core and AMD Settings; also removes every audio driver, HD Audio Controller Extension, Crash Defender, Noise Suppression, AMD Controller Emulation, USB-C, Visual C++, Ryzen Master SDK, NPU, camera/ISP and telemetry). Presets only move the switches: the display driver is locked on, AMD Settings stays on by default in every preset but can be turned off. Any manual switch change clears the active preset highlight.
 - **Save or run directly:** on the Build step choose **Save installer file (.exe)** (fast 7-Zip compression level 1 into one self-extracting setup; afterwards a final prompt asks whether to **Run installer now** or **Just keep the file**) or **Run installer when ready (fast)** (skips repacking: stages the trimmed files and launches AMD Setup directly).
 - **Vendor manifest filtering:** when a component is excluded, its entries are also stripped from AMD's JSON manifests (`Config/InstallManifest.json`, `InstallLegacy.json`, `cccmanifest_64.json`) in the staged copy, so the vendor installer no longer references removed files.
-- **Build-time tweaks (all off by default):** three opt-in tweaks rewrite AMD's scheduled-task XML files in the staged package (`scheduledTaskDisable`), titled by the task they manage instead of starting with "Disable": **AMD auto-update background tasks** (AMD Updater, AMD COMPUTE, AMD RELAUNCHER), **User Experience Program tasks** (AMDInstallLauncher, AMDInstallUEP) and **AMD Link tasks** (AMDLinkUpdate, ModifyLinkUpdate; AMD Link is discontinued). The remaining AMD helper tasks (EnableWindowsDriverSearch, AMDScoSupportTypeUpdate, AMDUWPLauncher) are intentionally not offered: inspecting their task XMLs and `InstallManagerApp.exe` shows they do hardware- or feature-specific work (Bluetooth SCO support type on affected AMD laptops, Windows driver update search, launching the AMD UWP app), so they are not safe to disable blindly.
+- **Build-time tweaks (all off by default):** four opt-in tweaks rewrite AMD's scheduled-task XML files in the staged package (`scheduledTaskDisable`), titled by the task they manage instead of starting with "Disable": **AMD auto-update background tasks** (AMD Updater, AMD COMPUTE, AMD RELAUNCHER), **User Experience Program tasks** (AMDInstallLauncher, AMDInstallUEP), **AMD Link tasks** (AMDLinkUpdate, ModifyLinkUpdate; AMD Link is discontinued) and **AMD helper tasks** (EnableWindowsDriverSearch, AMDScoSupportTypeUpdate, AMDUWPLauncher). The helper-tasks tweak is not marked recommended and is labelled "Only if needed"; its description explains why: inspecting the task XMLs and `InstallManagerApp.exe` shows they do hardware- or feature-specific work (Bluetooth SCO call audio on affected AMD laptops, AMD Software UWP auto-launch, re-enabling Windows driver search after setup).
 - **Plan validation:** required components can't be removed, missing dependencies are reported, unknown ids rejected.
 - **Staging + repacking:** copies only kept files, applies manifest filters and tweaks to the staged copy, creates a `.7z` with `7zr.exe` and wraps it with the `7zSD.sfx` installer module into a single setup `.exe`, with SHA-256 of the output.
 - **Resumable downloader** (`DriverDownloader`): HTTP Range resume, progress, SHA-256 verification, skip-if-already-verified.
-- **83 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, AMD page parser tests, an opt-in real-package layout test via `RADEONCLEAN_PACKAGE_DIR`, and an opt-in saved-page parser test via `RADEONCLEAN_AMD_PAGES_DIR`).
+- **84 unit/integration tests** (including real 7-Zip archive + SFX build when the tools are fetched, AMD page parser tests, an opt-in real-package layout test via `RADEONCLEAN_PACKAGE_DIR`, and an opt-in saved-page parser test via `RADEONCLEAN_AMD_PAGES_DIR`).
 
 **Next milestones**
 
@@ -42,7 +43,7 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
 2. **More tweak actions:** post-install registry and service actions next to the build-time scheduled-task tweaks (the manifest schema and build plan already carry tweak selections).
 3. **Install monitor:** watch the launched AMD `Setup.exe` and show progress like NVCleanstall does.
 4. **Per-GPU catalog pages:** the catalog currently reads AMD's evergreen RX 7600 pages (AMD ships one unified package for modern Radeon GPUs); add product-specific pages for legacy cards.
-5. **Polish:** app icon, screenshots, code signing (SignPath / cert) for SmartScreen reputation.
+5. **Polish:** screenshots and code signing (SignPath / cert) for SmartScreen reputation.
 
 ## Quick start
 
@@ -88,6 +89,7 @@ RadeonClean/
 │  └─ RadeonClean.App/             net10.0-windows WPF app (CommunityToolkit.Mvvm)
 │     ├─ ViewModels/               MainViewModel + step view-models
 │     ├─ Views/                    DriverStepView, ComponentsStepView, TweaksStepView, BuildStepView
+│     ├─ Assets/                   RadeonClean.ico (exe, title bar, taskbar) + RadeonCleanLogo.png (top bar)
 │     ├─ Themes/                  Dark.xaml, Light.xaml (WinUI palette, red accent), Icons.xaml (Fluent UI icons)
 │     └─ App.xaml(.cs), MainWindow.xaml(.cs), Converters.cs, ThemeManager.cs
 ├─ tests/RadeonClean.Core.Tests/   xunit tests (unit tests + real 7-Zip integration + opt-in real-package layout test)

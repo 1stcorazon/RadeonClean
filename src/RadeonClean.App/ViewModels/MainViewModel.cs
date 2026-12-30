@@ -127,12 +127,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _planPreview = string.Empty;
 
-    /// <summary>Starts in dark mode (the default); the header toggle switches live.</summary>
+    /// <summary>Starts in dark mode (the default); the header moon/sun button switches live.</summary>
     [ObservableProperty]
     private bool _isDarkTheme = ThemeManager.IsDark;
 
-    partial void OnIsDarkThemeChanged(bool value) =>
+    /// <summary>Moon while dark mode is active, sun while light mode is active.</summary>
+    public string ThemeIcon => IsDarkTheme ? "weather_moon" : "weather_sunny";
+
+    public string ThemeToolTip => IsDarkTheme ? "Switch to light mode" : "Switch to dark mode";
+
+    partial void OnIsDarkThemeChanged(bool value)
+    {
         ThemeManager.Apply(value ? AppTheme.Dark : AppTheme.Light);
+        OnPropertyChanged(nameof(ThemeIcon));
+        OnPropertyChanged(nameof(ThemeToolTip));
+    }
+
+    [RelayCommand]
+    private void ToggleTheme() => IsDarkTheme = !IsDarkTheme;
 
     public object CurrentStepContent => CurrentStep switch
     {

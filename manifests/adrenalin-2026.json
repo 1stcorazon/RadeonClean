@@ -255,6 +255,18 @@
       "requiresAdmin": false,
       "action": "scheduledTaskDisable",
       "parameters": { "files": "Config/AMDLinkDriverUpdate.xml;Config/ModifyLinkUpdate.xml" }
+    },
+    {
+      "id": "amd-helper-tasks",
+      "title": "AMD helper tasks",
+      "description": "Turns off EnableWindowsDriverSearch, AMDScoSupportTypeUpdate and AMDUWPLauncher. Only turn this on if you really need no AMD background tasks: it can stop Bluetooth call audio on some AMD laptops, stop AMD Software from launching at logon and stop re-enabling Windows driver search after setup.",
+      "group": "Background tasks",
+      "icon": "wrench",
+      "recommended": false,
+      "defaultEnabled": false,
+      "requiresAdmin": false,
+      "action": "scheduledTaskDisable",
+      "parameters": { "files": "Config/EnableWindowsDriverSearch.xml;Config/AMDScoSupportTypeUpdate.xml;Config/AMDUWPLauncher.xml" }
     }
   ]
 }

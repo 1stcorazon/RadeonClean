@@ -1,3 +1,5 @@
+using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 using RadeonClean.Core.Models;
 
@@ -60,17 +62,8 @@ public static class TweakApplier
                 continue;
             }
 
-            XDocument document;
-            try
-            {
-                document = XDocument.Load(fullPath, LoadOptions.PreserveWhitespace);
-            }
-            catch (System.Xml.XmlException)
-            {
-                continue;
-            }
-
-            if (document.Root is null)
+            var (document, encoding) = TryLoadXml(fullPath);
+            if (document?.Root is null)
             {
                 continue;
             }
@@ -106,9 +99,73 @@ public static class TweakApplier
                 modified++;
             }
 
-            document.Save(fullPath);
+            SaveXml(fullPath, document, encoding);
         }
 
         return modified;
+    }
+
+    /// <summary>
+    /// Loads a task XML using the encoding that matches the actual bytes (BOM or UTF-8) instead of
+    /// trusting the XML declaration. Some AMD task files (for example AMDUWPLauncher.xml) declare
+    /// UTF-16 while being plain ASCII, which makes a normal XDocument.Load fail.
+    /// </summary>
+    private static (XDocument? Document, Encoding Encoding) TryLoadXml(string path)
+    {
+        byte[] bytes;
+        try
+        {
+            bytes = File.ReadAllBytes(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (null, new UTF8Encoding(false));
+        }
+
+        Encoding encoding;
+        var bomLength = 0;
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            encoding = new UnicodeEncoding(bigEndian: false, byteOrderMark: true);
+            bomLength = 2;
+        }
+        else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            encoding = new UnicodeEncoding(bigEndian: true, byteOrderMark: true);
+            bomLength = 2;
+        }
+        else if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
+            bomLength = 3;
+        }
+        else
+        {
+            encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        }
+
+        var text = encoding.GetString(bytes, bomLength, bytes.Length - bomLength);
+        try
+        {
+            return (XDocument.Parse(text, LoadOptions.PreserveWhitespace), encoding);
+        }
+        catch (XmlException)
+        {
+            return (null, encoding);
+        }
+    }
+
+    private static void SaveXml(string path, XDocument document, Encoding encoding)
+    {
+        // The writer rewrites the declaration encoding to match the bytes actually written.
+        var settings = new XmlWriterSettings
+        {
+            Encoding = encoding,
+            Indent = false,
+            OmitXmlDeclaration = document.Declaration is null,
+            NewLineHandling = NewLineHandling.None,
+        };
+        using var writer = XmlWriter.Create(path, settings);
+        document.Save(writer);
     }
 }
