@@ -209,6 +209,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         NextCommand.NotifyCanExecuteChanged();
         BackCommand.NotifyCanExecuteChanged();
         BuildCommand.NotifyCanExecuteChanged();
+        BuildAndShowCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanNext() => !IsBusy && CurrentStep switch
@@ -263,7 +264,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanBuild))]
-    private async Task BuildAsync()
+    private Task BuildAsync() => BuildCoreAsync(showOutputFolder: false);
+
+    /// <summary>Create mode only: creates the installer file and opens Explorer with it selected.</summary>
+    [RelayCommand(CanExecute = nameof(CanBuildAndShow))]
+    private Task BuildAndShowAsync() => BuildCoreAsync(showOutputFolder: true);
+
+    private bool CanBuildAndShow() => CanBuild() && BuildStep.IsSaveMode;
+
+    private async Task BuildCoreAsync(bool showOutputFolder)
     {
         if (_manifest is null || _packageRoot is null)
         {
@@ -335,6 +344,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 BuildStep.ProgressFraction = 100;
                 BuildStep.ProgressMessage = "Done";
                 Steps[3].IsDone = true;
+
+                if (showOutputFolder)
+                {
+                    BuildStep.OpenOutputFolderCommand.Execute(null);
+                }
             }
         }
         catch (OperationCanceledException)
