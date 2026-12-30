@@ -172,7 +172,7 @@
 
             <Border Style="{StaticResource InfoBanner}" Margin="0,12,0,0">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InfoTextBrush}" FontSize="12"
-                           Text="Run installer when ready stages the trimmed files under %LOCALAPPDATA%\RadeonClean\stage and starts AMD Setup from there without 7-Zip compression. Created installer files use fast 7-Zip compression (level 1)." />
+                           Text="Run installer when ready stages the trimmed files in the cache folder next to RadeonClean.exe (cache\stage) and starts AMD Setup from there without 7-Zip compression. Created installer files use fast 7-Zip compression (level 1)." />
             </Border>
         </StackPanel>
     </ScrollViewer>

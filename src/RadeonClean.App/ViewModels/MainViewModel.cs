@@ -43,8 +43,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly BuildPlanner _planner = new();
     private readonly PackageInspector _inspector = new();
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly string _cacheRoot = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadeonClean");
+    private readonly string _cacheRoot;
     private ComponentManifest? _manifest;
     private PackageInspection? _inspection;
     private BuildPlan? _lastPlan;
@@ -68,6 +67,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _downloader = downloader ?? throw new ArgumentNullException(nameof(downloader));
         _sevenZipRunner = new SevenZipRunner();
         _installerBuilder = new InstallerBuilder(_sevenZipRunner);
+
+        // Portable first: downloads, extracted drivers and staging live in "cache" next to
+        // RadeonClean.exe. Only fall back to %LOCALAPPDATA%\RadeonClean if the program folder
+        // cannot be written to.
+        _cacheRoot = CacheLocations.Resolve(
+            AppContext.BaseDirectory,
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadeonClean"));
 
         DriverStep = new DriverStepViewModel(gpuDetector, catalog);
         ComponentsStep = new ComponentsStepViewModel();
@@ -102,6 +108,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public BuildStepViewModel BuildStep { get; }
 
     public ObservableCollection<StepIndicator> Steps { get; }
+
+    /// <summary>Folder holding downloads, extracted drivers and staging (cache next to the exe when writable).</summary>
+    public string CacheRoot => _cacheRoot;
 
     public string SevenZipStatus { get; }
 
@@ -501,8 +510,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var usage = CacheCleanup.Measure(_cacheRoot);
         BuildStep.CanCleanup = usage.Files > 0;
         BuildStep.CleanupSummary = usage.Files == 0
-            ? "No temporary files left in %LOCALAPPDATA%\\RadeonClean."
-            : $"{InstallerBuilder.FormatBytes(usage.Bytes)} of temporary files in %LOCALAPPDATA%\\RadeonClean: downloaded installers, unpacked driver files and staging folders. Your created installer file is not affected.";
+            ? $"No temporary files left in {_cacheRoot}."
+            : $"{InstallerBuilder.FormatBytes(usage.Bytes)} of temporary files in {_cacheRoot}: downloaded installers, unpacked driver files and staging folders. Your created installer file is not affected.";
     }
 
     private async Task WaitForSetupAndMaybeCleanAsync(Process process)
@@ -739,8 +748,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Extracts an installer .exe with 7-Zip into a cache folder under
-    /// %LOCALAPPDATA%\RadeonClean\extract and reuses it on later runs.
+    /// Extracts an installer .exe with 7-Zip into the extract folder of the portable cache
+    /// (cache\extract next to the program, or the %LOCALAPPDATA% fallback) and reuses it on later runs.
     /// </summary>
     private async Task<string> ExtractInstallerCachedAsync(string installerPath)
     {

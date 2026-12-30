@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -204,6 +205,30 @@ public sealed partial class DriverStepViewModel : ObservableObject
 
     [RelayCommand]
     private Task RefreshCatalogAsync() => LoadCatalogAsync();
+
+    // ---- official links (only first-party pages, never mirrors) ----
+
+    public const string OfficialAmdDriversUrl = "https://www.amd.com/en/support/download/drivers.html";
+
+    public const string OfficialDduUrl = "https://www.wagnardsoft.com/display-driver-uninstaller-ddu";
+
+    [RelayCommand]
+    private void OpenAmdDriversPage() => OpenExternalUrl(OfficialAmdDriversUrl);
+
+    [RelayCommand]
+    private void OpenDduPage() => OpenExternalUrl(OfficialDduUrl);
+
+    private static void OpenExternalUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // Opening the default browser is best-effort.
+        }
+    }
 
     // ---- local source ----
 

@@ -30,3 +30,4 @@ third_party/7zip/License.txt
 *.7z
 *.part
 local/
+cache/
