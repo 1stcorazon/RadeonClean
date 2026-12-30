@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 using RadeonClean.Core.Inspection;
 using RadeonClean.Core.Manifests;
@@ -215,6 +216,78 @@ public class RealPackageLayoutTests
                 .Select(e => e.Value.Trim())
                 .ToArray();
             Assert.All(triggerEnabledValues, v => Assert.Equal("true", v));
+        }
+    }
+
+    [Fact]
+    public async Task Rx5000Rx6000BranchPackageMatchesManifestAndBuildsCleanPlan()
+    {
+        var packageDir = Environment.GetEnvironmentVariable("RADEONCLEAN_PACKAGE_DIR_RX6000");
+        if (string.IsNullOrWhiteSpace(packageDir) || !Directory.Exists(packageDir))
+        {
+            return;
+        }
+
+        var manifest = await ManifestLoader.LoadFromFileAsync(Path.Combine(RepoRoot(), "manifests", "adrenalin-2026.json"));
+        var inspection = new PackageInspector().Inspect(packageDir, manifest);
+
+        Assert.True(inspection.LayoutApplies);
+        Assert.True(inspection.TotalFiles > 100);
+        Assert.All(inspection.Components.Where(c => c.Definition.Paths.Count > 0), c =>
+            Assert.True(c.FileCount > 0, $"Component '{c.Definition.Id}' matched no files in {packageDir}."));
+
+        // The RX 5000 / RX 6000 "win11-a" package ships extra RadeonLED files that the manifest
+        // does not map; they are always kept and never slimmed.
+        var owned = new HashSet<string>(inspection.Components.SelectMany(c => c.RelativePaths), StringComparer.OrdinalIgnoreCase);
+        var unmatched = Directory.EnumerateFiles(packageDir, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(packageDir, f).Replace('\\', '/'))
+            .Where(rel => !owned.Contains(rel))
+            .ToArray();
+        Assert.NotEmpty(unmatched);
+        Assert.All(unmatched, rel => Assert.Contains("RadeonLED", rel, StringComparison.OrdinalIgnoreCase));
+
+        var recommended = manifest.Presets.Single(p => p.Default);
+        var excluded = new HashSet<string>(recommended.ExcludedComponentIds, StringComparer.Ordinal);
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var component in manifest.Components)
+            {
+                if (!excluded.Contains(component.Id) && component.DependsOn.Any(excluded.Contains))
+                {
+                    excluded.Add(component.Id);
+                    changed = true;
+                }
+            }
+        }
+
+        var result = new BuildPlanner().Plan(inspection, new ComponentSelection { ExcludedComponentIds = excluded });
+        Assert.True(result.Succeeded, string.Join("; ", result.Issues.Select(i => i.Message)));
+        Assert.True(result.Plan!.BytesRemoved > 600L * 1024 * 1024, $"Expected more than 600 MB removed, got {result.Plan.BytesRemoved}.");
+
+        foreach (var relative in manifest.Tweaks.SelectMany(t => t.Parameters["files"].Split(';', StringSplitOptions.RemoveEmptyEntries)))
+        {
+            var normalized = relative.Replace('\\', '/').Trim();
+            Assert.True(File.Exists(Path.Combine(packageDir, normalized.Replace('/', Path.DirectorySeparatorChar))),
+                $"Missing task file referenced by a tweak: {normalized}");
+        }
+
+        using var patchedConfig = new TempDir();
+        foreach (var file in result.Plan.ManifestFilters.Select(f => f.Filter.File).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var source = Path.Combine(packageDir, file.Replace('/', Path.DirectorySeparatorChar));
+            var target = patchedConfig.Combine(file.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(source, target, overwrite: true);
+        }
+
+        var patches = ManifestPatcher.Patch(patchedConfig.Path, result.Plan.ManifestFilters);
+        Assert.NotEmpty(patches);
+        Assert.All(patches, p => Assert.True(p.EntriesRemoved > 0));
+        foreach (var patch in patches)
+        {
+            JsonNode.Parse(File.ReadAllText(patchedConfig.Combine(patch.File.Replace('/', Path.DirectorySeparatorChar))));
         }
     }
 }

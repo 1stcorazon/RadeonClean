@@ -70,15 +70,15 @@ public sealed partial class DriverStepViewModel : ObservableObject
         ? $"{AmdGpuCount} AMD display adapter(s) detected. The best-driver option picks the recommended package for your hardware."
         : "No AMD display adapter detected. The best-driver option still picks the current AMD package for this Windows version.";
 
-    // ---- RX 5000 / RX 6000 support policy (from AMD display INF files) ----
+    // ---- AMD publishes separate packages for RX 5000 / RX 6000 and RX 7000 / RX 9000 ----
 
-    public bool IsRx5000Or6000Gpu => Gpus.Any(gpu => DriverCompatibility.IsRx5000Or6000(gpu.Name));
+    public AmdDriverBranch GpuBranch => DriverCompatibility.BranchForGpus(Gpus);
 
-    public bool HasLegacyGpuNote => IsRx5000Or6000Gpu;
+    public bool IsRx5000Or6000Gpu => GpuBranch == AmdDriverBranch.Rx5000Rx6000;
 
-    public string LegacyGpuNote => IsRx5000Or6000Gpu
-        ? "RX 5000 / RX 6000 cards are supported up to Adrenalin 25.9.2. Newer drivers (25.10.2 and later) no longer include them, so the best-driver option picks the newest WHQL release that still does."
-        : string.Empty;
+    public string CatalogBranchNote => IsRx5000Or6000Gpu
+        ? "Showing AMD's Radeon RX 5000 / RX 6000 driver branch (RX 6600 page). AMD publishes a separate package for these cards with the same Adrenalin version numbers."
+        : "Showing AMD's Radeon RX 7000 / RX 9000 driver branch (RX 7600 page).";
 
     // ---- source modes ----
 
@@ -159,25 +159,9 @@ public sealed partial class DriverStepViewModel : ObservableObject
 
     public string BestReleaseMeta => BestRelease is null
         ? string.Empty
-        : IsRx5000Or6000Gpu && DriverCompatibility.SupportsRx5000And6000(BestRelease.Release.Version)
-            ? $"Newest WHQL release with RX 5000 / RX 6000 support  ·  {BestRelease.MetaText}"
-            : BestRelease.Recommended
-                ? $"Recommended for your hardware  ·  {BestRelease.MetaText}"
-                : BestRelease.MetaText;
-
-    /// <summary>Warns when an RX 5000 / RX 6000 card is paired with a release newer than 25.9.2.</summary>
-    public string CatalogCompatibilityWarning => IsRx5000Or6000Gpu && SelectedRelease is not null
-        && !DriverCompatibility.SupportsRx5000And6000(SelectedRelease.Release.Version)
-            ? $"Your detected GPU is a Radeon RX 5000 / RX 6000 card, which Adrenalin {SelectedRelease.Release.Version} no longer includes. Choose Adrenalin 25.9.1 (WHQL) or 25.9.2, or older, for these cards."
-            : string.Empty;
-
-    public bool HasCatalogCompatibilityWarning => !string.IsNullOrEmpty(CatalogCompatibilityWarning);
-
-    partial void OnSelectedReleaseChanged(DriverReleaseItemViewModel? value)
-    {
-        OnPropertyChanged(nameof(CatalogCompatibilityWarning));
-        OnPropertyChanged(nameof(HasCatalogCompatibilityWarning));
-    }
+        : BestRelease.Recommended
+            ? $"Recommended for your hardware  ·  {BestRelease.MetaText}"
+            : BestRelease.MetaText;
 
     public bool CanProceed => Kind switch
     {
@@ -199,21 +183,17 @@ public sealed partial class DriverStepViewModel : ObservableObject
         CatalogStatus = "Loading available drivers from amd.com…";
         try
         {
-            var releases = await _catalog.GetReleasesAsync();
+            var releases = await _catalog.GetReleasesAsync(GpuBranch);
             Releases.Clear();
             foreach (var release in releases)
             {
                 Releases.Add(new DriverReleaseItemViewModel(release));
             }
 
-            // RX 5000 / RX 6000 GPUs only get drivers up to 25.9.2; newer 25.10.2+ packages no
-            // longer include them, so the best-driver pick is capped for those cards.
-            var best = DriverCompatibility.PickBestRelease(releases, Gpus);
-            BestRelease = best is null ? null : Releases.FirstOrDefault(r => r.Release.Id == best.Id);
-            SelectedRelease = BestRelease
-                ?? Releases.FirstOrDefault(r => r.Recommended && r.Release.Channel == DriverChannel.Whql)
+            BestRelease = Releases.FirstOrDefault(r => r.Recommended && r.Release.Channel == DriverChannel.Whql)
                 ?? Releases.FirstOrDefault(r => r.Release.Channel == DriverChannel.Whql)
                 ?? Releases.FirstOrDefault();
+            SelectedRelease = BestRelease ?? Releases.FirstOrDefault();
             CatalogStatus = Releases.Count == 0
                 ? "amd.com did not list any Adrenalin packages. Use 'Browse for drivers on my PC' instead."
                 : $"Loaded {Releases.Count} driver releases from amd.com.";

@@ -7,11 +7,17 @@ namespace RadeonClean.Core.Catalog;
 
 public sealed record AmdCatalogOptions
 {
-    /// <summary>AMD product page listing the current Adrenalin packages.</summary>
+    /// <summary>AMD product page listing the current Adrenalin packages (RX 7000 / RX 9000 branch).</summary>
     public Uri LatestPageUrl { get; init; } = AmdDriverCatalog.DefaultLatestPageUrl;
 
-    /// <summary>AMD product page listing previous Adrenalin packages.</summary>
+    /// <summary>AMD product page listing previous Adrenalin packages (RX 7000 / RX 9000 branch).</summary>
     public Uri PreviousPageUrl { get; init; } = AmdDriverCatalog.DefaultPreviousPageUrl;
+
+    /// <summary>AMD product page listing current packages for RX 5000 / RX 6000 cards.</summary>
+    public Uri Rx5000Rx6000LatestPageUrl { get; init; } = AmdDriverCatalog.Rx5000Rx6000LatestPageUrl;
+
+    /// <summary>AMD product page listing previous packages for RX 5000 / RX 6000 cards.</summary>
+    public Uri Rx5000Rx6000PreviousPageUrl { get; init; } = AmdDriverCatalog.Rx5000Rx6000PreviousPageUrl;
 
     public bool IncludePreviousVersions { get; init; } = true;
 
@@ -21,8 +27,9 @@ public sealed record AmdCatalogOptions
 
 /// <summary>
 /// Reads AMD's public product driver pages (current and previous versions) and returns the listed
-/// Adrenalin packages. AMD ships one unified package for modern Radeon GPUs, so the RX 7600 page is
-/// used as the evergreen source when no product-specific page is supplied.
+/// Adrenalin packages. AMD publishes two packages with the same version: the RX 7600 pages list
+/// the RX 7000 / RX 9000 package ("win11-b"), while the RX 6600 pages list the separate package
+/// for RX 5000 / RX 6000 ("win11-a"). Callers pick the branch with <see cref="AmdDriverBranch"/>.
 /// </summary>
 public sealed class AmdDriverCatalog(HttpClient httpClient, AmdCatalogOptions? options = null) : IDriverCatalog
 {
@@ -32,21 +39,31 @@ public sealed class AmdDriverCatalog(HttpClient httpClient, AmdCatalogOptions? o
     public static readonly Uri DefaultPreviousPageUrl = new(
         "https://www.amd.com/en/support/downloads/previous-drivers.html/graphics/radeon-rx/radeon-rx-7000-series/amd-radeon-rx-7600.html");
 
+    public static readonly Uri Rx5000Rx6000LatestPageUrl = new(
+        "https://www.amd.com/en/support/downloads/drivers.html/graphics/radeon-rx/radeon-rx-6000-series/amd-radeon-rx-6600.html");
+
+    public static readonly Uri Rx5000Rx6000PreviousPageUrl = new(
+        "https://www.amd.com/en/support/downloads/previous-drivers.html/graphics/radeon-rx/radeon-rx-6000-series/amd-radeon-rx-6600.html");
+
     private readonly HttpClient _http = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
     private readonly AmdCatalogOptions _options = options ?? new AmdCatalogOptions();
 
-    public async Task<IReadOnlyList<DriverRelease>> GetReleasesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<DriverRelease>> GetReleasesAsync(
+        AmdDriverBranch branch = AmdDriverBranch.Rx7000Rx9000,
+        CancellationToken cancellationToken = default)
     {
         var preferWindows11 = !OperatingSystem.IsWindows() || Environment.OSVersion.Version.Build >= 22000;
+        var latestPage = branch == AmdDriverBranch.Rx5000Rx6000 ? _options.Rx5000Rx6000LatestPageUrl : _options.LatestPageUrl;
+        var previousPage = branch == AmdDriverBranch.Rx5000Rx6000 ? _options.Rx5000Rx6000PreviousPageUrl : _options.PreviousPageUrl;
 
-        var latestHtml = await GetPageAsync(_options.LatestPageUrl, cancellationToken).ConfigureAwait(false);
+        var latestHtml = await GetPageAsync(latestPage, cancellationToken).ConfigureAwait(false);
         var releases = new List<DriverRelease>(AmdDriverPageParser.Parse(latestHtml, preferWindows11));
 
         if (_options.IncludePreviousVersions)
         {
             try
             {
-                var previousHtml = await GetPageAsync(_options.PreviousPageUrl, cancellationToken).ConfigureAwait(false);
+                var previousHtml = await GetPageAsync(previousPage, cancellationToken).ConfigureAwait(false);
                 releases.AddRange(AmdDriverPageParser.Parse(previousHtml, preferWindows11));
             }
             catch (HttpRequestException)

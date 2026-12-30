@@ -192,6 +192,48 @@ public class AmdDriverCatalogTests
         Assert.Equal("26.12.1", Assert.Single(releases).Version);
     }
 
+    [Fact]
+    public async Task CatalogUsesSeparateProductPagesForRx5000AndRx6000()
+    {
+        var rx7600 = "<h2>Windows 11 - 64-Bit Edition</h2>"
+            + Article("AMD Software: Adrenalin Edition", "Adrenalin 26.12.1 WHQL (Recommended)", "983 MB", "2026-12-16",
+                "https://drivers.amd.com/drivers/whql-amd-software-adrenalin-edition-26.12.1-win11-b.exe");
+        var rx6600 = "<h2>Windows 11 - 64-Bit Edition</h2>"
+            + Article("AMD Software: Adrenalin Edition", "Adrenalin 26.12.1 WHQL (Recommended)", "956 MB", "2026-12-16",
+                "https://drivers.amd.com/drivers/whql-amd-software-adrenalin-edition-26.12.1-win11-a.exe");
+        var handler = new PageHandler(request =>
+        {
+            var uri = request.RequestUri!.AbsoluteUri;
+            if (uri.Contains("rx-6600"))
+            {
+                return Html(uri.Contains("previous-drivers") ? string.Empty : rx6600);
+            }
+
+            return Html(uri.Contains("previous-drivers") ? string.Empty : rx7600);
+        });
+        var options = new AmdCatalogOptions
+        {
+            LatestPageUrl = new Uri("https://www.amd.com/test/graphics/radeon-rx-7000-series/amd-radeon-rx-7600.html"),
+            PreviousPageUrl = new Uri("https://www.amd.com/test/previous-drivers.html/graphics/radeon-rx-7000-series/amd-radeon-rx-7600.html"),
+            Rx5000Rx6000LatestPageUrl = new Uri("https://www.amd.com/test/graphics/radeon-rx-6000-series/amd-radeon-rx-6600.html"),
+            Rx5000Rx6000PreviousPageUrl = new Uri("https://www.amd.com/test/previous-drivers.html/graphics/radeon-rx-6000-series/amd-radeon-rx-6600.html"),
+        };
+        var catalog = new AmdDriverCatalog(new HttpClient(handler), options);
+
+        var modern = await catalog.GetReleasesAsync();
+        var rx5000Rx6000 = await catalog.GetReleasesAsync(AmdDriverBranch.Rx5000Rx6000);
+
+        var modernRelease = Assert.Single(modern);
+        var legacyRelease = Assert.Single(rx5000Rx6000);
+        Assert.EndsWith("-win11-b.exe", modernRelease.DownloadUri!.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(983L * 1024 * 1024, modernRelease.SizeBytes);
+        Assert.EndsWith("-win11-a.exe", legacyRelease.DownloadUri!.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(956L * 1024 * 1024, legacyRelease.SizeBytes);
+        Assert.Contains(handler.Requests, r => r.RequestUri!.AbsoluteUri.Contains("rx-7600"));
+        Assert.Contains(handler.Requests, r => r.RequestUri!.AbsoluteUri.Contains("rx-6600"));
+        Assert.All(handler.Requests, r => Assert.Contains("en-US", r.Headers.AcceptLanguage.ToString(), StringComparison.Ordinal));
+    }
+
     /// <summary>
     /// Optional live-shape test: set RADEONCLEAN_AMD_PAGES_DIR to a folder containing
     /// amd-current.html and amd-previous.html (saved from amd.com) to parse the real pages.
@@ -219,21 +261,42 @@ public class AmdDriverCatalogTests
         });
         Assert.Contains(currentReleases, r => r.Channel == DriverChannel.Whql && r.SizeBytes > 0 && r.ReleaseDate is not null);
 
-        // Real catalog shape: the newest 30 releases span 25.3.1 through 26.12.1, and the
-        // best-driver pick is capped at 25.9.1 (newest WHQL) for RX 5000 / RX 6000 cards.
+        // Real catalog shape for the RX 7000 / RX 9000 branch (RX 7600 pages): the newest 30
+        // releases span 25.3.1 through 26.12.1 and point at the "win11-b" package.
         var releases = currentReleases.Concat(previousReleases)
             .GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.First())
             .OrderByDescending(r => r.ReleaseDate ?? DateOnly.MinValue)
-            .ThenByDescending(r => DriverCompatibility.TryParseVersion(r.Version, out var parsed) ? parsed : new Version(0, 0))
+            .ThenByDescending(r => Version.TryParse(r.Version, out var parsed) ? parsed : new Version(0, 0))
             .Take(30)
             .ToArray();
         Assert.Equal(30, releases.Length);
         Assert.Equal("26.12.1", releases[0].Version);
         Assert.Equal("25.3.1", releases[^1].Version);
-        Assert.Equal("26.12.1", DriverCompatibility.PickBestRelease(releases, [new GpuDevice { Name = "AMD Radeon RX 7700 XT" }])!.Version);
-        Assert.Equal("25.9.1", DriverCompatibility.PickBestRelease(releases, [new GpuDevice { Name = "AMD Radeon RX 6600" }])!.Version);
-        Assert.Equal("25.9.1", DriverCompatibility.PickBestRelease(releases, [new GpuDevice { Name = "AMD Radeon RX 5700 XT" }])!.Version);
-        Assert.Contains(releases, r => r.Version == "25.9.2" && r.Channel == DriverChannel.Optional);
+        Assert.EndsWith("-win11-b.exe", releases[0].DownloadUri!.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(983L * 1024 * 1024, releases[0].SizeBytes);
+
+        // Optional RX 5000 / RX 6000 branch pages (saved from the RX 6600 page): same versions,
+        // separate "win11-a" package (956 MB for 26.12.1).
+        var rx6000CurrentPath = Path.Combine(pagesDir, "rx6600-current.html");
+        var rx6000PreviousPath = Path.Combine(pagesDir, "rx6600-previous.html");
+        if (File.Exists(rx6000CurrentPath) && File.Exists(rx6000PreviousPath))
+        {
+            var rx6000Current = AmdDriverPageParser.Parse(File.ReadAllText(rx6000CurrentPath), preferWindows11: true);
+            var rx6000Previous = AmdDriverPageParser.Parse(File.ReadAllText(rx6000PreviousPath), preferWindows11: true);
+            var rx6000Releases = rx6000Current.Concat(rx6000Previous)
+                .GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .OrderByDescending(r => r.ReleaseDate ?? DateOnly.MinValue)
+                .ThenByDescending(r => Version.TryParse(r.Version, out var parsed) ? parsed : new Version(0, 0))
+                .Take(30)
+                .ToArray();
+            Assert.Equal(30, rx6000Releases.Length);
+            Assert.Equal("26.12.1", rx6000Releases[0].Version);
+            Assert.True(rx6000Releases[0].Recommended);
+            Assert.EndsWith("-win11-a.exe", rx6000Releases[0].DownloadUri!.ToString(), StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(956L * 1024 * 1024, rx6000Releases[0].SizeBytes);
+            Assert.Contains(rx6000Releases, r => r.Version == "26.11.2" && r.DownloadUri!.AbsoluteUri.EndsWith("-win11-a.exe", StringComparison.OrdinalIgnoreCase));
+        }
     }
 }

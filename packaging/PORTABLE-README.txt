@@ -1,4 +1,4 @@
-RadeonClean v0.1.0 (portable, Windows 10/11 x64)
+RadeonClean v0.1.1 (portable, Windows 10/11 x64)
 =================================================
 
 RadeonClean trims AMD Radeon driver packages: pick a driver, switch off what you do not need,
@@ -27,13 +27,17 @@ First run
 Supported drivers and GPUs
 --------------------------
 
-- Layout verified against 12 real packages from Adrenalin 24.12.1 through 26.12.1.
+- Layout verified against 14 real packages from Adrenalin 24.12.1 through 26.12.1.
   26.12.1 (WHQL) was installed on a Radeon RX 7700 XT.
-- Adrenalin 25.10.2 and newer: Radeon RX 7000 and RX 9000 series, plus Radeon integrated
-  graphics on Ryzen.
-- Adrenalin 25.9.2 and older: also RX 5000 and RX 6000 series. AMD dropped those cards
-  starting with 25.10.2. For RX 5000 / RX 6000 choose 25.9.2 or 25.9.1 (the app selects
-  25.9.1 automatically for those cards) and older.
+- AMD publishes two packages with the same Adrenalin version number:
+  * Radeon RX 7000 / RX 9000 series (plus Radeon integrated graphics on Ryzen): the
+    "win11-b" package from AMD's RX 7600 page (for 26.12.1, 983 MB).
+  * Radeon RX 5000 / RX 6000 series: the separate "win11-a" package from AMD's RX 6600
+    page (for 26.12.1, 956 MB).
+  RadeonClean detects the GPU family and automatically uses the matching branch. The latest
+  Adrenalin 26.12.1 is available for RX 5000 and RX 6000 as well, it just comes from the
+  "win11-a" download. The RX 5000 / RX 6000 26.11.2 and 26.12.1 packages were validated
+  at the package and layout level.
 - Not supported: RX 500 / Polaris / Vega and older, AMD Software: Pro Edition, OEM-customized
   laptop packages, NVIDIA and Intel GPUs.
 - The catalog lists the 30 newest releases from AMD's driver pages. If a package layout does

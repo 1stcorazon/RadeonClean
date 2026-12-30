@@ -164,8 +164,7 @@
                                              Visibility="{Binding IsCatalogLoading, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Text="{Binding CatalogError}" Foreground="{DynamicResource ErrorBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
                                            Visibility="{Binding HasCatalogError, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock Text="{Binding LegacyGpuNote}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap"
-                                           Visibility="{Binding HasLegacyGpuNote, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding CatalogBranchNote}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap" />
                                 <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,7,0,0" TextWrapping="Wrap"
                                            Text="On Next, the package is downloaded from amd.com into the cache folder next to RadeonClean.exe, checked, unpacked with 7-Zip and kept for next time." />
                             </StackPanel>
@@ -188,10 +187,7 @@
                                    Visibility="{Binding HasCatalogError, Converter={StaticResource BoolToVisibility}}" />
                         <ProgressBar Height="5" Margin="0,8,0,0" IsIndeterminate="True" Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource ChipBrush}" BorderThickness="0"
                                      Visibility="{Binding IsCatalogLoading, Converter={StaticResource BoolToVisibility}}" />
-                        <Border Style="{StaticResource ErrorBanner}" Margin="0,8,0,0"
-                                Visibility="{Binding HasCatalogCompatibilityWarning, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Text="{Binding CatalogCompatibilityWarning}" Foreground="{DynamicResource ErrorBrush}" FontSize="12" TextWrapping="Wrap" />
-                        </Border>
+                        <TextBlock Text="{Binding CatalogBranchNote}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,4,0,0" TextWrapping="Wrap" />
                         <ListBox ItemsSource="{Binding Releases}" SelectedItem="{Binding SelectedRelease, Mode=TwoWay}" Margin="0,8,0,0"
                                  Background="Transparent" BorderThickness="0" MaxHeight="240" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                             <ListBox.ItemContainerStyle>
