@@ -40,8 +40,9 @@ public class RealPackageLayoutTests
         Assert.True(inspection.LayoutApplies);
         Assert.True(inspection.TotalFiles > 100);
         Assert.Equal(0, inspection.UnmatchedFiles);
-        Assert.All(inspection.Components, c =>
+        Assert.All(inspection.Components.Where(c => c.Definition.Paths.Count > 0), c =>
             Assert.True(c.FileCount > 0, $"Component '{c.Definition.Id}' matched no files in {packageDir}."));
+        Assert.Equal(0, inspection.Find("audio-drivers")!.FileCount); // virtual parent group, owned by its children
         Assert.All(manifest.Components, c =>
             Assert.False(string.IsNullOrWhiteSpace(c.PackageName), $"Component '{c.Id}' needs a packageName."));
 
@@ -54,20 +55,64 @@ public class RealPackageLayoutTests
         Assert.DoesNotContain("display-driver", recommended.ExcludedComponentIds);
         Assert.DoesNotContain("amd-settings", recommended.ExcludedComponentIds);
         Assert.Contains("ryzen-master-sdk", recommended.ExcludedComponentIds);
+        Assert.Equal(2, manifest.Presets.Count);
+        Assert.DoesNotContain(manifest.Presets, p => p.Id == "everything");
+        Assert.DoesNotContain("audio-hdmi", recommended.ExcludedComponentIds);
+        Assert.DoesNotContain("audio-laptop", recommended.ExcludedComponentIds);
+        Assert.DoesNotContain("display-crash-defender", recommended.ExcludedComponentIds);
+        Assert.DoesNotContain("display-noise-suppression", recommended.ExcludedComponentIds);
         var fullDebloat = manifest.Presets.Single(p => p.Id == "full-debloat");
+
+        // Gated children of an excluded parent are removed too, even when the preset only
+        // names the parent (the UI sends them as excluded because their switches are blocked off).
+        var fullDebloatExcluded = new HashSet<string>(fullDebloat.ExcludedComponentIds, StringComparer.Ordinal);
+        foreach (var component in manifest.Components)
+        {
+            if (component.DependsOn.Any(fullDebloatExcluded.Contains))
+            {
+                fullDebloatExcluded.Add(component.Id);
+            }
+        }
+
         var optionalKeptByFullDebloat = manifest.Components
             .Where(c => !c.Required)
             .Select(c => c.Id)
-            .Where(id => !fullDebloat.ExcludedComponentIds.Contains(id))
+            .Where(id => !fullDebloatExcluded.Contains(id))
             .ToArray();
         Assert.Equal(["amd-settings"], optionalKeptByFullDebloat);
+        Assert.Contains("audio-hdmi", fullDebloatExcluded);
+        Assert.Contains("audio-laptop", fullDebloatExcluded);
+        Assert.Contains("display-crash-defender", fullDebloatExcluded);
 
-        // Typical desktop slimming selection: drop NPU, camera, telemetry, Ryzen SDK, VC++ and settings.
+        // Audio is a parent group: both children depend on it, and excluding the parent alone
+        // without its children is rejected by the planner while the children stay kept.
+        var hdmi = manifest.Components.Single(c => c.Id == "audio-hdmi");
+        var laptopAudio = manifest.Components.Single(c => c.Id == "audio-laptop");
+        Assert.Contains("audio-drivers", hdmi.DependsOn);
+        Assert.Contains("audio-drivers", laptopAudio.DependsOn);
+        Assert.True(hdmi.Paths.Count > 0 && laptopAudio.Paths.Count > 0);
+        var parentOnly = new BuildPlanner().Plan(inspection, new ComponentSelection
+        {
+            ExcludedComponentIds = new HashSet<string>(["audio-drivers"]),
+        });
+        Assert.False(parentOnly.Succeeded);
+
+        // Display driver components: each optional part is its own display sub-package inside WT6A_INF.
+        foreach (var id in new[] { "display-crash-defender", "display-noise-suppression", "display-hd-audio-extension", "display-controller-emulation" })
+        {
+            var component = manifest.Components.Single(c => c.Id == id);
+            Assert.Contains("display-driver", component.DependsOn);
+            Assert.True(inspection.Find(id)!.FileCount > 0, $"Display part '{id}' matched no files.");
+        }
+
+        // Typical desktop slimming selection: drop NPU, camera, telemetry, Ryzen SDK, VC++, settings,
+        // monitor audio (HDMI / DisplayPort part only), Crash Defender and Noise Suppression.
         var selection = new ComponentSelection
         {
             ExcludedComponentIds = new HashSet<string>
             {
                 "npu-drivers", "camera-isp-drivers", "uep-telemetry", "ryzen-master-sdk", "vc-redist", "amd-settings",
+                "audio-hdmi", "display-crash-defender", "display-noise-suppression",
             },
         };
         var result = new BuildPlanner().Plan(inspection, selection);

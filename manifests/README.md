@@ -27,9 +27,9 @@ manifest's `detectAny` patterns, and uses the first one that matches.
       "description": "Shown under the title in the UI",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF", // original package/folder name, shown in parentheses
       "category": "Drivers",           // chip label: Drivers, Apps, Privacy, Other...
-      "required": true,                // cannot be unticked
-      "defaultIncluded": true,         // initial checkbox state for optional components
-      "dependsOn": [],                 // ids that must be included if this one is included
+      "required": true,                // cannot be switched off
+      "defaultIncluded": true,         // initial switch state for optional components
+      "dependsOn": [],                 // ids that must be included if this one is included (and that act as parent switches)
       "paths": ["Packages/Drivers/Display"], // globs relative to the package root
       "manifestFilters": [             // optional: vendor manifest entries to strip when excluded
         { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Drivers\\Audio" }
@@ -71,6 +71,26 @@ manifest's `detectAny` patterns, and uses the first one that matches.
   a file owns it. Keep component rules non-overlapping and specific ones first.
 - Files that match **no** component are *unmatched*: they are counted in the UI, always
   kept, and never deleted. When unsure, do not add a rule.
+- Specific parts must come **before** the broader component that would otherwise own them.
+  For example, the display driver parts (`display-crash-defender`, `display-noise-suppression`,
+  ...) are listed before `display-driver` so they own their `WT6A_INF\amdfendr` style folders.
+
+## Parent groups and master switches
+
+A component that another component lists in `dependsOn` becomes a **parent**. Its switch acts
+as a master switch and the components depending on it are shown indented beneath it:
+
+- A parent may omit `paths` when it only groups its children (like `audio-drivers`). It then owns
+  no files itself: the files belong to the children, and the parent shows the combined size.
+- While the parent switch is on, each child is on by default and can be turned off on its own
+  (for example, turn off only *HDMI / DisplayPort Audio* while keeping the other audio parts).
+- When the parent switch is off, its children are forced off, greyed out and cannot be toggled.
+  Their individual preference is remembered, so turning the parent back on brings back the
+  children that were previously on.
+- When a parent is off, the UI sends both the parent and its children as excluded, so the build
+  plan never contains a kept child whose parent is excluded.
+- A `required` component can be a parent too (like `display-driver`): its own switch is locked on
+  and its children stay toggleable.
 
 ## Vendor manifest filters
 
@@ -98,12 +118,16 @@ components it excludes; every other component is included. Rules enforced by val
 
 - ids are unique lowercase identifiers and every referenced component must exist;
 - a preset may not exclude a `required` component (so the display driver and installer framework
-  always stay checked);
+  always stay on);
 - optional components that should be on by default (for example AMD Settings) are simply left
-  out of every preset's `excludedComponentIds`, so they stay checked but can still be unticked;
+  out of every preset's `excludedComponentIds`, so they stay on but can still be switched off;
+- excluding a parent removes its children too, so a preset can just name the parent (the UI
+  still sends the gated children as excluded);
 - at most one preset may set `"default": true`; it is applied when the components step opens.
 
-Picking or changing any checkbox by hand clears the active preset selection.
+The shipped `adrenalin-2026.json` defines only two presets, **Recommended** and **Full debloat**.
+Anything else is up to the user's switches. Turning any switch by hand clears the active preset
+selection.
 
 ## Tweaks (build-time)
 
@@ -119,10 +143,11 @@ the UI and recorded in the build plan, but are not applied automatically yet.
 
 `ManifestLoader` rejects a manifest with any of: unsupported `schemaVersion`, missing
 `layout`, invalid/duplicate component, tweak or preset ids, missing titles, components without
-paths, invalid glob patterns, dependencies on unknown components, self-dependencies and
-dependency cycles, presets that reference unknown or required components, more than one
-default preset, invalid `manifestFilters` entries, and `scheduledTaskDisable` tweaks without a
-`files` parameter. Invalid manifests are reported in the UI by file name.
+paths that are not the parent of another component, invalid glob patterns, dependencies on
+unknown components, self-dependencies and dependency cycles, presets that reference unknown or
+required components, more than one default preset, invalid `manifestFilters` entries, and
+`scheduledTaskDisable` tweaks without a `files` parameter. Invalid manifests are reported in
+the UI by file name.
 
 ## Adding a real Adrenalin layout (contributor checklist)
 

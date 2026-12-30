@@ -79,6 +79,10 @@ public static partial class ManifestLoader
             errors.Add("layout is required.");
         }
 
+        var parentIds = manifest.Components
+            .SelectMany(c => c.DependsOn)
+            .ToHashSet(StringComparer.Ordinal);
+
         var components = new Dictionary<string, ComponentDefinition>(StringComparer.Ordinal);
         foreach (var component in manifest.Components)
         {
@@ -96,9 +100,9 @@ public static partial class ManifestLoader
                 errors.Add($"Component '{component.Id}' needs a title.");
             }
 
-            if (component.Paths.Count == 0)
+            if (component.Paths.Count == 0 && !parentIds.Contains(component.Id))
             {
-                errors.Add($"Component '{component.Id}' must define at least one path pattern.");
+                errors.Add($"Component '{component.Id}' must define at least one path pattern (or be the parent of another component).");
             }
 
             foreach (var pattern in component.Paths)

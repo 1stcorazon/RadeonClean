@@ -134,7 +134,7 @@ public sealed partial class DriverStepViewModel : ObservableObject
     private bool _isCatalogLoading;
 
     [ObservableProperty]
-    private string _catalogStatus = "Loading available drivers from amd.comâ€¦";
+    private string _catalogStatus = "Loading available drivers from amd.com…";
 
     [ObservableProperty]
     private string? _catalogError;
@@ -169,7 +169,7 @@ public sealed partial class DriverStepViewModel : ObservableObject
         IsCatalogLoading = true;
         CatalogError = null;
         HasCatalogError = false;
-        CatalogStatus = "Loading available drivers from amd.comâ€¦";
+        CatalogStatus = "Loading available drivers from amd.com…";
         try
         {
             var releases = await _catalog.GetReleasesAsync();

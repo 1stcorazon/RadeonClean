@@ -126,6 +126,23 @@ public class ManifestLoaderTests
     }
 
     [Fact]
+    public async Task ParentGroupMayOmitPathsWhenAChildDependsOnIt()
+    {
+        var manifest = await ManifestLoader.LoadFromJsonAsync("""
+        {
+          "layout": "grouped",
+          "components": [
+            { "id": "audio", "title": "Audio Drivers", "paths": [] },
+            { "id": "audio-hdmi", "title": "HDMI Audio", "dependsOn": ["audio"], "paths": ["audio/hdmi"] }
+          ]
+        }
+        """);
+
+        Assert.Empty(manifest.Components[0].Paths);
+        Assert.Equal(["audio"], manifest.Components[1].DependsOn);
+    }
+
+    [Fact]
     public async Task PresetsReferencingUnknownOrRequiredComponentsAreRejected()
     {
         var ex = await Assert.ThrowsAsync<ManifestException>(() => ManifestLoader.LoadFromJsonAsync("""

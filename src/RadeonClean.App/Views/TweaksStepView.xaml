@@ -13,7 +13,7 @@
         <StackPanel Grid.Row="0">
             <TextBlock Style="{StaticResource SectionTitle}" Text="Tweaks" />
             <TextBlock Style="{StaticResource SubtitleText}"
-                       Text="Optional post-install customizations offered by the matched layout manifest. Pick what you want; nothing is forced." />
+                       Text="Optional tweaks offered by the matched layout manifest. A switch shows whether the tweak is active: On means it is applied (for example, an AMD background task is disabled), Off leaves AMD's default behaviour. Nothing is forced." />
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -24,13 +24,12 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,0,8" Padding="14,12">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsEnabled, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                    <StackPanel Grid.Column="1">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <StackPanel Grid.Column="0">
+                                        <WrapPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                                             <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Background="{DynamicResource SuccessBgBrush}"
                                                     Visibility="{Binding Recommended, Converter={StaticResource BoolToVisibility}}">
                                                 <TextBlock Text="Recommended" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
@@ -38,10 +37,17 @@
                                             <Border Style="{StaticResource Badge}" Margin="6,0,0,0">
                                                 <TextBlock Text="{Binding Group}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                             </Border>
-                                        </StackPanel>
+                                        </WrapPanel>
                                         <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,4,0,0"
                                                    Visibility="{Binding HasDescription, Converter={StaticResource BoolToVisibility}}" />
                                         <TextBlock Text="{Binding ActionNote}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,5,0,0" />
+                                    </StackPanel>
+
+                                    <!-- WinUI ToggleSwitch on the right (On = tweak applied) -->
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="14,0,0,0">
+                                        <TextBlock Text="{Binding IsEnabled, Converter={StaticResource OnOffConverter}}" Width="26" TextAlignment="Right"
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />
+                                        <ToggleButton Style="{StaticResource WinUISwitch}" IsChecked="{Binding IsEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Grid>
                             </Border>

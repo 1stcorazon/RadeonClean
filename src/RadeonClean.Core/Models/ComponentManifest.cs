@@ -56,10 +56,13 @@ public sealed record ComponentDefinition
     /// <summary>Required components cannot be excluded and are kept in every build.</summary>
     public bool Required { get; init; }
 
-    /// <summary>Initial checkbox state when the user has not changed anything.</summary>
+    /// <summary>Initial switch state when the user has not changed anything.</summary>
     public bool DefaultIncluded { get; init; } = true;
 
-    /// <summary>Ids of components that must also be included whenever this one is included.</summary>
+    /// <summary>
+    /// Ids of components that must also be included whenever this one is included. A component
+    /// listed here acts as a parent (master switch) in the UI.
+    /// </summary>
     public IReadOnlyList<string> DependsOn { get; init; } = [];
 
     /// <summary>

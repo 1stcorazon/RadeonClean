@@ -51,12 +51,6 @@
       "title": "Full debloat",
       "description": "Keeps only the display driver. Removes HD audio, AMD Software and telemetry.",
       "excludedComponentIds": ["telemetry", "amd-software", "hd-audio"]
-    },
-    {
-      "id": "everything",
-      "title": "Everything kept",
-      "description": "Includes every component in the synthetic package.",
-      "excludedComponentIds": []
     }
   ],
   "tweaks": [

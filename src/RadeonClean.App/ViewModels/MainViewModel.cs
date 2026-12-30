@@ -113,6 +113,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _statusMessage = string.Empty;
 
+    /// <summary>Shows the footer progress bar while a driver is downloaded or unpacked.</summary>
+    [ObservableProperty]
+    private bool _isBusyProgressVisible;
+
+    /// <summary>True when the current download or unpack step has no known percentage yet.</summary>
+    [ObservableProperty]
+    private bool _isBusyIndeterminate;
+
+    [ObservableProperty]
+    private double _busyProgressPercent;
+
     [ObservableProperty]
     private string _planPreview = string.Empty;
 
@@ -243,6 +254,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         ErrorMessage = null;
+        IsBusyProgressVisible = false;
         BuildStep.HasResult = false;
         BuildStep.PromptVisible = false;
         BuildStep.OutcomeText = string.Empty;
@@ -434,6 +446,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RefreshPlanPreview();
 
         IsBusy = true;
+        BusyProgressPercent = 0;
+        IsBusyIndeterminate = true;
+        IsBusyProgressVisible = true;
+        StatusMessage = useLocal ? "Preparing driver package…" : $"Preparing {release!.DisplayName}…";
         try
         {
             var packageRoot = useLocal
@@ -490,6 +506,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         finally
         {
             IsBusy = false;
+            IsBusyProgressVisible = false;
+            IsBusyIndeterminate = false;
+            BusyProgressPercent = 0;
             StatusMessage = string.Empty;
         }
     }
@@ -528,10 +547,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             (release.SizeBytes is null || Math.Abs(existingLength - release.SizeBytes.Value) <= Math.Max(2L * 1024 * 1024, release.SizeBytes.Value / 50));
         if (!canReuse)
         {
+            BusyProgressPercent = 0;
+            IsBusyIndeterminate = true;
             StatusMessage = $"Downloading {release.DisplayName} from amd.com…";
             var downloadProgress = new Progress<DownloadProgress>(p =>
             {
-                var percent = p.Fraction is { } fraction ? $" {fraction:P0}" : string.Empty;
+                if (p.Fraction is { } fraction)
+                {
+                    IsBusyIndeterminate = false;
+                    BusyProgressPercent = Math.Clamp(fraction * 100, 0, 100);
+                }
+                else
+                {
+                    IsBusyIndeterminate = true;
+                }
+
+                var percent = p.Fraction is { } value ? $" {value:P0}" : string.Empty;
                 var total = p.TotalBytes is { } totalBytes ? $" of {InstallerBuilder.FormatBytes(totalBytes)}" : string.Empty;
                 StatusMessage = $"Downloading {release.DisplayName}…{percent} ({InstallerBuilder.FormatBytes(p.BytesReceived)}{total})";
             });
@@ -539,6 +570,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         EnsureLooksLikeExecutable(destination);
+        BusyProgressPercent = 0;
+        IsBusyIndeterminate = true;
+        StatusMessage = "Checking the downloaded installer…";
         return await ExtractInstallerCachedAsync(destination);
     }
 
@@ -578,12 +612,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         if (Directory.Exists(extractRoot) && Directory.EnumerateFiles(extractRoot).Any())
         {
+            StatusMessage = "Using the cached driver package…";
+            BusyProgressPercent = 100;
+            IsBusyIndeterminate = false;
             return ResolveExtractedRoot(extractRoot);
         }
 
         TryDeleteDirectory(extractRoot);
-        StatusMessage = "Unpacking driver installer with 7-Zip…";
-        var extractProgress = new Progress<double>(p => StatusMessage = $"Unpacking driver installer… {p:P0}");
+        BusyProgressPercent = 0;
+        IsBusyIndeterminate = false;
+        StatusMessage = "Unpacking driver installer with 7-Zip… 0%";
+        var extractProgress = new Progress<double>(p =>
+        {
+            IsBusyIndeterminate = false;
+            BusyProgressPercent = Math.Clamp(p * 100, 0, 100);
+            StatusMessage = $"Unpacking driver installer with 7-Zip… {p:P0}";
+        });
         try
         {
             await _sevenZipRunner.ExtractAsync(_sevenZip, installerPath, extractRoot, extractProgress, _lifetime.Token);
@@ -678,14 +722,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var titles = _manifest.Components.ToDictionary(c => c.Id, c => c.Title, StringComparer.Ordinal);
+        // Use the same parent-first order as the components step so grouped parts read naturally.
+        IReadOnlyList<(string Id, string Title)> orderedTitles = ComponentsStep.Items.Count > 0
+            ? ComponentsStep.Items.Select(i => (i.Id, i.Title)).ToList()
+            : _manifest.Components.Select(c => (c.Id, c.Title)).ToList();
+        var kept = plan.KeptComponentIds.ToHashSet(StringComparer.Ordinal);
+        var excluded = plan.ExcludedComponentIds.ToHashSet(StringComparer.Ordinal);
         PlanPreview =
             $"Removing {plan.FilesRemoved:N0} file(s) ({InstallerBuilder.FormatBytes(plan.BytesRemoved)}) · keeping {plan.FilesRemaining:N0} file(s) ({InstallerBuilder.FormatBytes(plan.BytesRemaining)})";
         BuildStep.PlanSummary = PlanPreview;
-        BuildStep.KeptSummary = "Keeping: " + string.Join(", ", plan.KeptComponentIds.Select(id => titles.GetValueOrDefault(id, id)));
-        BuildStep.ExcludedSummary = plan.ExcludedComponentIds.Count == 0
+        BuildStep.KeptSummary = "Keeping: " + string.Join(", ", orderedTitles.Where(t => kept.Contains(t.Id)).Select(t => t.Title));
+        BuildStep.ExcludedSummary = excluded.Count == 0
             ? "Removing: nothing"
-            : "Removing: " + string.Join(", ", plan.ExcludedComponentIds.Select(id => titles.GetValueOrDefault(id, id)));
+            : "Removing: " + string.Join(", ", orderedTitles.Where(t => excluded.Contains(t.Id)).Select(t => t.Title));
         BuildStep.TweaksSummary = plan.EnabledTweaks.Count == 0
             ? "Tweaks: none selected"
             : "Tweaks: " + string.Join(", ", plan.EnabledTweaks.Select(t => t.Title));
