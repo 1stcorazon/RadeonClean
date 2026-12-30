@@ -126,8 +126,10 @@ components it excludes; every other component is included. Rules enforced by val
 - at most one preset may set `"default": true`; it is applied when the components step opens.
 
 The shipped `adrenalin-2026.json` defines only two presets, **Recommended** and **Full debloat**.
-Anything else is up to the user's switches. Turning any switch by hand clears the active preset
-selection.
+Both manage the optional display driver parts too: Recommended drops Crash Defender, Noise
+Suppression and AMD Link controller emulation while keeping monitor audio support, and Full
+debloat drops all four display parts. Anything else is up to the user's switches. Turning any
+switch by hand clears the active preset selection.
 
 ## Tweaks (build-time)
 

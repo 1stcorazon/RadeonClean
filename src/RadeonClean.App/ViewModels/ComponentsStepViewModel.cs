@@ -55,12 +55,14 @@ public sealed partial class ComponentItemViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasParentTitle))]
     [NotifyPropertyChangedFor(nameof(StateNote))]
+    [NotifyPropertyChangedFor(nameof(HasStateNote))]
     private string _parentTitle = string.Empty;
 
     /// <summary>True while the parent is switched off: the part is forced off and cannot be toggled.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanToggle))]
     [NotifyPropertyChangedFor(nameof(StateNote))]
+    [NotifyPropertyChangedFor(nameof(HasStateNote))]
     private bool _isBlockedByParent;
 
     [ObservableProperty]
@@ -75,22 +77,12 @@ public sealed partial class ComponentItemViewModel : ObservableObject
 
     public bool CanToggle => !IsRequired && !IsBlockedByParent;
 
-    public string StateNote
-    {
-        get
-        {
-            if (!HasParentTitle)
-            {
-                return string.Empty;
-            }
+    /// <summary>Short hint shown only when a parent switch is keeping this part off.</summary>
+    public string StateNote => IsBlockedByParent && HasParentTitle
+        ? $"{ParentTitle} is off, so this part is off too."
+        : string.Empty;
 
-            return IsBlockedByParent
-                ? $"Turned off because {ParentTitle} is off. Turn {ParentTitle} on to use this part again."
-                : $"Part of {ParentTitle}. On by default while {ParentTitle} is on; turn it off to remove just this part.";
-        }
-    }
-
-    public bool HasStateNote => HasParentTitle;
+    public bool HasStateNote => !string.IsNullOrEmpty(StateNote);
 }
 
 public sealed partial class PresetOptionViewModel(PresetDefinition definition) : ObservableObject

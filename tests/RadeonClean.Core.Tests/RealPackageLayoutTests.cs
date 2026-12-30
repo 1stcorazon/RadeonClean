@@ -57,10 +57,14 @@ public class RealPackageLayoutTests
         Assert.Contains("ryzen-master-sdk", recommended.ExcludedComponentIds);
         Assert.Equal(2, manifest.Presets.Count);
         Assert.DoesNotContain(manifest.Presets, p => p.Id == "everything");
+        Assert.DoesNotContain("audio-drivers", recommended.ExcludedComponentIds);
         Assert.DoesNotContain("audio-hdmi", recommended.ExcludedComponentIds);
         Assert.DoesNotContain("audio-laptop", recommended.ExcludedComponentIds);
-        Assert.DoesNotContain("display-crash-defender", recommended.ExcludedComponentIds);
-        Assert.DoesNotContain("display-noise-suppression", recommended.ExcludedComponentIds);
+        // Recommended keeps monitor audio support but drops Crash Defender, Noise Suppression and AMD Link emulation.
+        Assert.DoesNotContain("display-hd-audio-extension", recommended.ExcludedComponentIds);
+        Assert.Contains("display-crash-defender", recommended.ExcludedComponentIds);
+        Assert.Contains("display-noise-suppression", recommended.ExcludedComponentIds);
+        Assert.Contains("display-controller-emulation", recommended.ExcludedComponentIds);
         var fullDebloat = manifest.Presets.Single(p => p.Id == "full-debloat");
 
         // Gated children of an excluded parent are removed too, even when the preset only
@@ -83,6 +87,9 @@ public class RealPackageLayoutTests
         Assert.Contains("audio-hdmi", fullDebloatExcluded);
         Assert.Contains("audio-laptop", fullDebloatExcluded);
         Assert.Contains("display-crash-defender", fullDebloatExcluded);
+        Assert.Contains("display-noise-suppression", fullDebloatExcluded);
+        Assert.Contains("display-hd-audio-extension", fullDebloatExcluded);
+        Assert.Contains("display-controller-emulation", fullDebloatExcluded);
 
         // Audio is a parent group: both children depend on it, and excluding the parent alone
         // without its children is rejected by the planner while the children stay kept.

@@ -10,7 +10,7 @@
     {
       "id": "installer-framework",
       "title": "AMD Installer Framework",
-      "description": "AMD setup, install manager, config manifests and installer resources. Required to run the trimmed installer.",
+      "description": "AMD setup, install manager, config files and resources. Required.",
       "packageName": "Bin64, Config, Setup.exe",
       "category": "Core",
       "required": true,
@@ -19,7 +19,7 @@
     {
       "id": "display-crash-defender",
       "title": "AMD Crash Defender",
-      "description": "Crash logging and recovery driver (amdfendr). Turn this off to remove the Crash Defender sub-package from the display driver folder. Windows may still register the Crash Defender service after setup; you can disable that service in Windows Services or Radeon Software settings.",
+      "description": "Crash logging and recovery driver. Off removes its sub-package; Windows may still register its service, which you can disable in Windows Services.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF\\amdfendr",
       "category": "Display driver",
       "dependsOn": ["display-driver"],
@@ -28,7 +28,7 @@
     {
       "id": "display-noise-suppression",
       "title": "AMD Noise Suppression",
-      "description": "Microphone noise suppression audio filter (AMD-Dynamic Audio Noise Suppression, about 62 MB). Turn off if you do not use AMD Noise Suppression.",
+      "description": "Microphone noise suppression filter, about 62 MB. Not needed by most people.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF\\amdfdans",
       "category": "Display driver",
       "dependsOn": ["display-driver"],
@@ -37,7 +37,7 @@
     {
       "id": "display-hd-audio-extension",
       "title": "HD Audio Controller Extension",
-      "description": "Power management extension for the GPU High Definition Audio controller. Only needed if you use monitor audio over HDMI or DisplayPort.",
+      "description": "Needed only if you use monitor audio over HDMI or DisplayPort.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF\\amdafd",
       "category": "Display driver",
       "dependsOn": ["display-driver"],
@@ -46,7 +46,7 @@
     {
       "id": "display-controller-emulation",
       "title": "AMD Controller Emulation (AMD Link)",
-      "description": "Virtual Xbox 360 controller emulation used by the discontinued AMD Link app. Safe to turn off.",
+      "description": "Controller emulation for the discontinued AMD Link app. Safe to remove.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF\\amdxe",
       "category": "Display driver",
       "dependsOn": ["display-driver"],
@@ -55,7 +55,7 @@
     {
       "id": "display-driver",
       "title": "Display Driver",
-      "description": "Core Radeon display driver: INF, kernel driver, Vulkan, OpenCL, OpenGL and related graphics components. Required. The display driver parts below can be turned off individually.",
+      "description": "Core Radeon graphics driver. Required. The optional parts below can be turned off individually.",
       "packageName": "Packages\\Drivers\\Display\\WT6A_INF",
       "category": "Drivers",
       "required": true,
@@ -64,7 +64,7 @@
     {
       "id": "audio-drivers",
       "title": "Audio Drivers",
-      "description": "Master switch for all AMD audio drivers. On by default: the parts below are on and can be turned off individually (for example HDMI / DisplayPort audio). Turn this off to remove every audio driver.",
+      "description": "Master switch for all AMD audio drivers. The parts below can be turned off one by one.",
       "packageName": "Packages\\Drivers\\Audio",
       "category": "Drivers",
       "paths": []
@@ -72,7 +72,7 @@
     {
       "id": "audio-hdmi",
       "title": "HDMI / DisplayPort Audio",
-      "description": "Audio sent to monitors and TVs over HDMI or DisplayPort. Turn this off if you use USB, Bluetooth or dedicated speakers and never use monitor audio.",
+      "description": "Monitor and TV sound over HDMI or DisplayPort. Turn off if you use USB, Bluetooth or speakers.",
       "packageName": "Packages\\Drivers\\Audio\\hdmi + HDABus",
       "category": "Drivers",
       "dependsOn": ["audio-drivers"],
@@ -87,7 +87,7 @@
     {
       "id": "audio-laptop",
       "title": "Audio CoProcessor, SoundWire & Streaming",
-      "description": "Laptop audio components (ACP audio coprocessor, SoundWire, I2S) and the streaming audio filter used by AMD Noise Suppression. Not needed on desktops with USB or dedicated audio.",
+      "description": "Laptop audio (ACP, SoundWire, I2S) and streaming filter. Not needed on most desktops.",
       "packageName": "Packages\\Drivers\\Audio\\acp* + i2s + sdw* + safd",
       "category": "Drivers",
       "dependsOn": ["audio-drivers"],
@@ -106,7 +106,7 @@
     {
       "id": "npu-drivers",
       "title": "NPU Drivers (Ryzen AI)",
-      "description": "Neural processing unit drivers for Ryzen AI laptops. Not used by desktop Radeon graphics cards. Turning this off saves about 487 MB.",
+      "description": "Ryzen AI laptop NPU drivers. Not used by desktop graphics cards. Saves about 487 MB.",
       "packageName": "Packages\\Drivers\\AMDNPUMCDM + AMDNPUWDF",
       "category": "Drivers",
       "paths": ["Packages/Drivers/AMDNPUMCDM", "Packages/Drivers/AMDNPUWDF"],
@@ -117,7 +117,7 @@
     {
       "id": "camera-isp-drivers",
       "title": "Camera / ISP Drivers",
-      "description": "ISP bridge and camera sensor drivers for laptops with an AMD camera subsystem. Not needed on desktops.",
+      "description": "Laptop camera sensor and ISP drivers. Not needed on desktops.",
       "packageName": "Packages\\Drivers\\AMDISP",
       "category": "Drivers",
       "paths": ["Packages/Drivers/AMDISP"],
@@ -128,7 +128,7 @@
     {
       "id": "usb-ucsi-driver",
       "title": "USB-C (UCSI) Driver",
-      "description": "AMD Navi UCSI driver for USB Type-C connectivity (about 0.1 MB).",
+      "description": "USB Type-C (UCSI) driver, about 0.1 MB.",
       "packageName": "Packages\\Drivers\\SBDrv\\AMDUCSI",
       "category": "Drivers",
       "paths": ["Packages/Drivers/SBDrv"],
@@ -140,7 +140,7 @@
     {
       "id": "amd-settings",
       "title": "AMD Settings",
-      "description": "AMD Settings branding packages (Branding64) that register the Radeon Software name and icons. Keep this on if you use AMD Software; you can turn it off if you do not.",
+      "description": "Radeon Software name and icons. Keep on if you use AMD Software.",
       "packageName": "Packages\\Apps\\CNBranding + CCC2",
       "category": "Apps",
       "paths": ["Packages/Apps/CNBranding", "Packages/Apps/CCC2"],
@@ -152,7 +152,7 @@
     {
       "id": "vc-redist",
       "title": "Visual C++ 2022 Redistributable",
-      "description": "Microsoft Visual C++ 2022 x64 runtime bundled with the driver. Safe to remove if the runtime is already installed.",
+      "description": "Bundled Visual C++ 2022 runtime. Safe to remove if it is already installed.",
       "packageName": "Packages\\Apps\\VC22RTx64\\vcredist_x64",
       "category": "Apps",
       "paths": ["Packages/Apps/VC22RTx64"],
@@ -165,7 +165,7 @@
     {
       "id": "ryzen-master-sdk",
       "title": "Ryzen Master SDK",
-      "description": "CPU monitoring SDK, installed only on supported AMD Ryzen processors. Safe to remove if you do not use Ryzen Master.",
+      "description": "CPU monitoring SDK for Ryzen Master. Safe to remove if you do not use Ryzen Master.",
       "packageName": "Packages\\Apps\\RyzenMasterSDK",
       "category": "Apps",
       "paths": ["Packages/Apps/RyzenMasterSDK"],
@@ -177,7 +177,7 @@
     {
       "id": "uep-telemetry",
       "title": "AMD User Experience Program",
-      "description": "Optional usage data collection program (AUEP64). Off by default.",
+      "description": "Optional usage data collection program. Off by default.",
       "packageName": "Packages\\Apps\\AUEP64",
       "category": "Privacy",
       "defaultIncluded": false,
@@ -192,14 +192,14 @@
     {
       "id": "recommended",
       "title": "Recommended",
-      "description": "Keeps the display driver (including Crash Defender and the other display driver parts), AMD Settings, all audio parts and support components. Removes telemetry, NPU (Ryzen AI) drivers, camera/ISP drivers and the Ryzen Master SDK.",
-      "excludedComponentIds": ["uep-telemetry", "npu-drivers", "camera-isp-drivers", "ryzen-master-sdk"],
+      "description": "Keeps the display driver core, monitor audio support, AMD Settings and the audio parts. Removes telemetry, NPU, camera/ISP, Ryzen Master SDK, Crash Defender, Noise Suppression and AMD Link controller emulation.",
+      "excludedComponentIds": ["uep-telemetry", "npu-drivers", "camera-isp-drivers", "ryzen-master-sdk", "display-crash-defender", "display-noise-suppression", "display-controller-emulation"],
       "default": true
     },
     {
       "id": "full-debloat",
       "title": "Full debloat",
-      "description": "Keeps only the installer framework, display driver core and AMD Settings. Also removes every audio driver, the optional display driver parts (Crash Defender, Noise Suppression, HD Audio Controller Extension, Controller Emulation), USB-C, Visual C++ redistributable, Ryzen Master SDK, NPU, camera/ISP and telemetry.",
+      "description": "Keeps only the installer framework, display driver core and AMD Settings. Removes every audio driver, all optional display driver parts, USB-C, Visual C++, Ryzen Master SDK, NPU, camera/ISP and telemetry.",
       "excludedComponentIds": ["uep-telemetry", "npu-drivers", "camera-isp-drivers", "ryzen-master-sdk", "vc-redist", "usb-ucsi-driver", "audio-drivers", "display-crash-defender", "display-noise-suppression", "display-hd-audio-extension", "display-controller-emulation"]
     }
   ],

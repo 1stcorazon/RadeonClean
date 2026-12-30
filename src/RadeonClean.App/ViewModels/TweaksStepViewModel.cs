@@ -31,8 +31,7 @@ public sealed partial class TweakItemViewModel : ObservableObject
         ? "Recorded in the build plan only. Automatic application lands with a future manifest update."
         : Definition.Action switch
         {
-            TweakActionKind.ScheduledTaskDisable =>
-                "Applied during build: the matching AMD scheduled-task XML files in the staged package are set to disabled.",
+            TweakActionKind.ScheduledTaskDisable => "Applied automatically while building.",
             _ => $"Recorded in the build plan only (action: {Definition.Action}).",
         };
 

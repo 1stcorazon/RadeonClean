@@ -7,54 +7,51 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <!-- Header -->
         <StackPanel Grid.Row="0">
             <TextBlock Style="{StaticResource SectionTitle}" Text="Pick components to keep" />
             <TextBlock Style="{StaticResource SubtitleText}"
-                       Text="Switches that are on are kept; switches turned off are removed from the staged package before it is built. Parts inside a group are on by default while the group is on and can be turned off one by one. Required parts stay on, and files that are not mapped to a component are never touched." />
-            <Border Style="{StaticResource Card}" Padding="12,9" Margin="0,12,0,0">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Layout: " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" />
-                    <TextBlock Text="{Binding LayoutName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
-                    <TextBlock Text="   ·   Package: " Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" />
-                    <TextBlock Text="{Binding TotalSummary}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" />
-                </StackPanel>
-            </Border>
-
-            <!-- Presets -->
-            <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,8,0,0" Visibility="{Binding HasPresets, Converter={StaticResource BoolToVisibility}}">
-                <StackPanel>
-                    <WrapPanel Orientation="Horizontal">
-                        <TextBlock Text="Quick presets:" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,8,0" />
-                        <ItemsControl ItemsSource="{Binding Presets}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Style="{StaticResource PresetButton}" Content="{Binding Title}" ToolTip="{Binding Description}" Margin="0,2,6,2"
-                                            Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
-                                            CommandParameter="{Binding}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </WrapPanel>
-                    <TextBlock Text="{Binding ActivePresetDescription}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,6,0,0" TextWrapping="Wrap"
-                               Visibility="{Binding HasActivePresetDescription, Converter={StaticResource BoolToVisibility}}" />
-                </StackPanel>
-            </Border>
+                       Text="Turn off what you do not need. Off removes it from the package; group switches remove their parts too." />
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <!-- Presets -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="12,10" Margin="0,12,0,0" Visibility="{Binding HasPresets, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Presets}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource PresetButton}" Content="{Binding Title}" ToolTip="{Binding Description}" Margin="0,0,6,0"
+                                    Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType={x:Type UserControl}}}"
+                                    CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding ActivePresetDescription}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Visibility="{Binding HasActivePresetDescription, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Compact package meta line -->
+        <TextBlock Grid.Row="2" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="2,10,0,0" TextTrimming="CharacterEllipsis">
+            <Run Text="Layout " /><Run Text="{Binding LayoutName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  ·  " /><Run Text="{Binding TotalSummary, Mode=OneWay}" />
+        </TextBlock>
+
+        <ScrollViewer Grid.Row="3" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding Items}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Padding="14,12">
+                        <Border Padding="14,11">
                             <Border.Style>
                                 <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                     <Setter Property="Margin" Value="0,0,0,8" />
@@ -74,7 +71,7 @@
                                 <StackPanel Grid.Column="0">
                                     <WrapPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding PackageNameDisplay}" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}"
+                                        <TextBlock Text="{Binding PackageNameDisplay}" FontFamily="Consolas" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
                                                    Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                    Visibility="{Binding HasPackageName, Converter={StaticResource BoolToVisibility}}" />
                                         <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Visibility="{Binding IsRequired, Converter={StaticResource BoolToVisibility}}">
@@ -84,26 +81,10 @@
                                                 Visibility="{Binding IsGroup, Converter={StaticResource BoolToVisibility}}">
                                             <TextBlock Text="Master switch" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" />
                                         </Border>
-                                        <Border Style="{StaticResource Badge}" Margin="6,0,0,0">
-                                            <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                        </Border>
                                     </WrapPanel>
-                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,4,0,0" />
-                                    <TextBlock Text="{Binding StateNote}" TextWrapping="Wrap"
-                                               Visibility="{Binding HasStateNote, Converter={StaticResource BoolToVisibility}}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
-                                                <Setter Property="FontSize" Value="11.5" />
-                                                <Setter Property="Margin" Value="0,5,0,0" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsBlockedByParent}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,3,0,0" />
+                                    <TextBlock Text="{Binding StateNote}" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" Margin="0,4,0,0"
+                                               Visibility="{Binding HasStateNote, Converter={StaticResource BoolToVisibility}}" />
                                 </StackPanel>
 
                                 <!-- WinUI ToggleSwitch on the right (On = keep, Off = remove) -->
@@ -115,7 +96,7 @@
                                                       VerticalAlignment="Center" />
                                     </StackPanel>
                                     <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5"
-                                               HorizontalAlignment="Right" Margin="0,8,0,0" />
+                                               HorizontalAlignment="Right" Margin="0,7,0,0" />
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -124,6 +105,6 @@
             </ItemsControl>
         </ScrollViewer>
 
-        <TextBlock Grid.Row="2" Text="{Binding UnmatchedSummary}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="4" Text="{Binding UnmatchedSummary}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="2,8,0,0" TextWrapping="Wrap" />
     </Grid>
 </UserControl>
