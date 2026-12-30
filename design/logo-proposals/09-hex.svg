@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="48" fill="#ED1C24"/>
+  <path d="M36 128 L82 48 L174 48 L220 128 L195 172 L142 208 L82 208 Z" fill="#FFFFFF"/>
+  <g fill="#ED1C24" stroke="#ED1C24">
+    <rect x="74" y="72" width="24" height="100" stroke="none"/>
+    <path d="M86 86 H120 A26 26 0 0 1 120 138 H86" fill="none" stroke-width="23" stroke-linecap="butt" stroke-linejoin="miter"/>
+    <polygon points="104,126 125,126 150,172 129,172" stroke="none"/>
+  </g>
+</svg>
