@@ -24,11 +24,19 @@ public sealed record PlannedRemoval
     public long Bytes { get; init; }
 }
 
+/// <summary>A vendor manifest entry filter contributed by an excluded component.</summary>
+public sealed record PlannedManifestFilter
+{
+    public required string ComponentId { get; init; }
+    public required ManifestEntryFilter Filter { get; init; }
+}
+
 /// <summary>Resolved, validated description of what the build will do.</summary>
 public sealed record BuildPlan
 {
     public string PackageRoot { get; init; } = "";
     public IReadOnlyList<PlannedRemoval> Removals { get; init; } = [];
+    public IReadOnlyList<PlannedManifestFilter> ManifestFilters { get; init; } = [];
     public IReadOnlyList<string> KeptComponentIds { get; init; } = [];
     public IReadOnlyList<string> ExcludedComponentIds { get; init; } = [];
     public IReadOnlyList<TweakDefinition> EnabledTweaks { get; init; } = [];

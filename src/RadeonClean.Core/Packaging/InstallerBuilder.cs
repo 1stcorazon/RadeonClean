@@ -91,9 +91,13 @@ public sealed class InstallerBuilder(SevenZipRunner sevenZip)
             var staged = await Task.Run(
                 () => PackageStager.Stage(inspection.RootPath, plan, stageDirectory, cancellationToken),
                 cancellationToken).ConfigureAwait(false);
+            var patchResults = ManifestPatcher.Patch(stageDirectory, plan.ManifestFilters);
+            var patchedSummary = patchResults.Count == 0
+                ? string.Empty
+                : $" Updated {patchResults.Count} installer manifest file(s).";
             progress?.Report(new BuildProgress(
                 BuildStage.Staging, 1,
-                $"Staged {staged.FilesCopied:N0} files ({FormatBytes(staged.BytesCopied)})"));
+                $"Staged {staged.FilesCopied:N0} files ({FormatBytes(staged.BytesCopied)}).{patchedSummary}"));
 
             progress?.Report(new BuildProgress(BuildStage.Archiving, 0, "Creating 7z archive"));
             var archiveProgress = new Progress<double>(p =>

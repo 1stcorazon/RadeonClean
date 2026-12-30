@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "1",
+  "layout": "adrenalin-2026",
+  "description": "AMD Software: Adrenalin Edition combined installer layout, tested with 26.12.1 on Windows 11. Components whose folders are missing stay empty, and files not mapped to a component are always kept.",
+  "detectAny": [
+    "Packages/Drivers/Display/WT6A_INF/*.INF",
+    "Config/InstallManifest.json"
+  ],
+  "components": [
+    {
+      "id": "installer-framework",
+      "title": "AMD Installer Framework",
+      "description": "AMD setup, install manager, config manifests and installer resources. Required to run the trimmed installer.",
+      "category": "Required",
+      "required": true,
+      "paths": ["Bin64", "Config", "Setup.exe"]
+    },
+    {
+      "id": "display-driver",
+      "title": "Display Driver",
+      "description": "Core Radeon display driver: INF, kernel driver, Vulkan, OpenCL, OpenGL and related graphics components. Required.",
+      "category": "Drivers",
+      "required": true,
+      "paths": ["Packages/Drivers/Display"]
+    },
+    {
+      "id": "audio-drivers",
+      "title": "Audio Drivers",
+      "description": "HDMI / DisplayPort audio, ACP audio coprocessor, SoundWire and I2S drivers. Untick if you use USB or dedicated audio.",
+      "category": "Drivers",
+      "paths": ["Packages/Drivers/Audio"],
+      "manifestFilters": [
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Drivers\\Audio" },
+        { "file": "Config/InstallLegacy.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Drivers\\Audio" }
+      ]
+    },
+    {
+      "id": "npu-drivers",
+      "title": "NPU Drivers (Ryzen AI)",
+      "description": "Neural processing unit drivers for Ryzen AI laptops. Not used by desktop Radeon graphics cards. Unticking saves about 487 MB.",
+      "category": "Drivers",
+      "paths": ["Packages/Drivers/AMDNPUMCDM", "Packages/Drivers/AMDNPUWDF"],
+      "manifestFilters": [
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Drivers\\AMDNPU" }
+      ]
+    },
+    {
+      "id": "camera-isp-drivers",
+      "title": "Camera / ISP Drivers",
+      "description": "ISP bridge and camera sensor drivers for laptops with an AMD camera subsystem. Not needed on desktops.",
+      "category": "Drivers",
+      "paths": ["Packages/Drivers/AMDISP"],
+      "manifestFilters": [
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Drivers\\AMDISP" }
+      ]
+    },
+    {
+      "id": "usb-ucsi-driver",
+      "title": "USB-C (UCSI) Driver",
+      "description": "AMD Navi UCSI driver for USB Type-C connectivity (about 0.1 MB).",
+      "category": "Drivers",
+      "paths": ["Packages/Drivers/SBDrv"],
+      "manifestFilters": [
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Drivers\\SBDrv" },
+        { "file": "Config/InstallLegacy.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Drivers\\SBDrv" }
+      ]
+    },
+    {
+      "id": "branding",
+      "title": "AMD Settings Branding",
+      "description": "Branding packages that register the Radeon Software name and icons for the installed driver.",
+      "category": "Apps",
+      "paths": ["Packages/Apps/CNBranding", "Packages/Apps/CCC2"],
+      "manifestFilters": [
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Apps\\CNBranding" },
+        { "file": "Config/InstallLegacy.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Apps\\CNBranding" }
+      ]
+    },
+    {
+      "id": "vc-redist",
+      "title": "Visual C++ 2022 Redistributable",
+      "description": "Microsoft Visual C++ 2022 x64 runtime bundled with the driver. Safe to remove if the runtime is already installed.",
+      "category": "Apps",
+      "paths": ["Packages/Apps/VC22RTx64"],
+      "manifestFilters": [
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Apps\\VC22RTx64" },
+        { "file": "Config/cccmanifest_64.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "..\\VC22RTx64" },
+        { "file": "Bin64/cccmanifest_64.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "..\\VC22RTx64" }
+      ]
+    },
+    {
+      "id": "ryzen-master-sdk",
+      "title": "Ryzen Master SDK",
+      "description": "CPU monitoring SDK, installed only on supported AMD Ryzen processors. Safe to remove if you do not use Ryzen Master.",
+      "category": "Apps",
+      "paths": ["Packages/Apps/RyzenMasterSDK"],
+      "manifestFilters": [
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Apps\\RyzenMasterSDK" },
+        { "file": "Config/InstallLegacy.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Apps\\RyzenMasterSDK" }
+      ]
+    },
+    {
+      "id": "uep-telemetry",
+      "title": "AMD User Experience Program",
+      "description": "Optional usage data collection program (AUEP64). Off by default.",
+      "category": "Privacy",
+      "defaultIncluded": false,
+      "paths": ["Packages/Apps/AUEP64"],
+      "manifestFilters": [
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Apps\\AUEP64" },
+        { "file": "Config/InstallLegacy.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Apps\\AUEP64" }
+      ]
+    }
+  ],
+  "tweaks": []
+}

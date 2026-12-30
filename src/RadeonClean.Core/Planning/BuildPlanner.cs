@@ -87,10 +87,20 @@ public sealed class BuildPlanner
             bytesRemoved += scan.TotalBytes;
         }
 
+        var manifestFilters = manifest.Components
+            .Where(c => selection.ExcludedComponentIds.Contains(c.Id))
+            .SelectMany(c => c.ManifestFilters.Select(f => new PlannedManifestFilter
+            {
+                ComponentId = c.Id,
+                Filter = f,
+            }))
+            .ToArray();
+
         var plan = new BuildPlan
         {
             PackageRoot = inspection.RootPath,
             Removals = removals,
+            ManifestFilters = manifestFilters,
             KeptComponentIds = manifest.Components
                 .Where(c => !selection.ExcludedComponentIds.Contains(c.Id))
                 .Select(c => c.Id)

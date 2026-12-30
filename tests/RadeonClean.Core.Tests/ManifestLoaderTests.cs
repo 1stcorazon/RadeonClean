@@ -108,6 +108,24 @@ public class ManifestLoaderTests
     }
 
     [Fact]
+    public async Task InvalidManifestFiltersAreRejected()
+    {
+        var ex = await Assert.ThrowsAsync<ManifestException>(() => ManifestLoader.LoadFromJsonAsync("""
+        {
+          "layout": "filters",
+          "components": [
+            { "id": "a", "title": "A", "paths": ["a"], "manifestFilters": [
+              { "file": "../evil.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "x" },
+              { "file": "Config/InstallManifest.json", "arrayPath": "Packages..Package", "field": "Info.url", "prefix": "x" },
+              { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "" }
+            ] }
+          ]
+        }
+        """));
+        Assert.Equal(3, ex.Errors.Count(e => e.Contains("manifestFilters", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public async Task UnsupportedSchemaVersionIsRejected()
     {
         var ex = await Assert.ThrowsAsync<ManifestException>(() =>

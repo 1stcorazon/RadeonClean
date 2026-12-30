@@ -48,6 +48,31 @@ public sealed record ComponentDefinition
     /// The first component in manifest order that matches a file owns that file.
     /// </summary>
     public IReadOnlyList<string> Paths { get; init; } = [];
+
+    /// <summary>
+    /// Vendor JSON manifest entries to strip when this component is excluded, so the vendor
+    /// installer no longer references files that are no longer in the staged package.
+    /// </summary>
+    public IReadOnlyList<ManifestEntryFilter> ManifestFilters { get; init; } = [];
+}
+
+/// <summary>
+/// Removes entries from a JSON array inside a vendor manifest file. An entry is removed when
+/// the string value at <see cref="Field"/> starts with <see cref="Prefix"/> (case-insensitive).
+/// </summary>
+public sealed record ManifestEntryFilter
+{
+    /// <summary>Relative path of the JSON file inside the package, for example Config/InstallManifest.json.</summary>
+    public string File { get; init; } = "";
+
+    /// <summary>Dot-separated path to the JSON array, for example Packages.Package.</summary>
+    public string ArrayPath { get; init; } = "";
+
+    /// <summary>Dot-separated field inside each array element, for example Info.url.</summary>
+    public string Field { get; init; } = "";
+
+    /// <summary>Case-insensitive value prefix; matching entries are removed.</summary>
+    public string Prefix { get; init; } = "";
 }
 
 public enum TweakActionKind

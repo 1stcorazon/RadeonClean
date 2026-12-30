@@ -109,6 +109,15 @@ public static partial class ManifestLoader
                     errors.Add($"Component '{component.Id}' has an invalid path pattern '{pattern}': {error}");
                 }
             }
+
+            foreach (var filter in component.ManifestFilters)
+            {
+                var error = TryValidateManifestFilter(filter);
+                if (error is not null)
+                {
+                    errors.Add($"Component '{component.Id}' has an invalid manifestFilters entry: {error}");
+                }
+            }
         }
 
         foreach (var component in manifest.Components)
@@ -159,6 +168,43 @@ public static partial class ManifestLoader
         }
 
         return errors;
+    }
+
+    private static string? TryValidateManifestFilter(ManifestEntryFilter? filter)
+    {
+        if (filter is null)
+        {
+            return "filter is null";
+        }
+
+        if (string.IsNullOrWhiteSpace(filter.File) || Path.IsPathRooted(filter.File) ||
+            !filter.File.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"file '{filter.File}' must be a relative .json path";
+        }
+
+        var normalizedFile = GlobPattern.NormalizeRelativePath(filter.File);
+        if (normalizedFile.Split('/').Any(segment => segment is ".." or "." or ""))
+        {
+            return $"file '{filter.File}' must not contain relative segments";
+        }
+
+        if (string.IsNullOrWhiteSpace(filter.ArrayPath) || filter.ArrayPath.Split('.').Any(string.IsNullOrWhiteSpace))
+        {
+            return $"arrayPath '{filter.ArrayPath}' is invalid";
+        }
+
+        if (string.IsNullOrWhiteSpace(filter.Field) || filter.Field.Split('.').Any(string.IsNullOrWhiteSpace))
+        {
+            return $"field '{filter.Field}' is invalid";
+        }
+
+        if (string.IsNullOrWhiteSpace(filter.Prefix))
+        {
+            return "prefix is required";
+        }
+
+        return null;
     }
 
     private static string? TryValidatePattern(string? pattern)

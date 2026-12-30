@@ -6,9 +6,11 @@ removed and which tweaks are offered. The app scans every `*.json` in this folde
 next to `RadeonClean.exe` as `manifests\`), inspects the selected package folder against each
 manifest's `detectAny` patterns, and uses the first one that matches.
 
-> **Status:** the repository ships only `example-layout.json`, a clearly-labelled synthetic
-> layout that never matches real driver packages. Real Adrenalin manifests are the next
-> milestone (see the roadmap in the root `README.md`).
+> **Status:** the repository ships `adrenalin-2026.json` (tested with Adrenalin 26.12.1) and
+> `example-layout.json`, a synthetic layout that never matches real driver packages.
+> To verify a manifest against a local extracted package, point `RADEONCLEAN_PACKAGE_DIR`
+> at it and run the tests:
+> `RADEONCLEAN_PACKAGE_DIR=C:\path\to\extracted\package dotnet test tests/RadeonClean.Core.Tests`.
 
 ## Schema (`schemaVersion: "1"`)
 
@@ -27,7 +29,10 @@ manifest's `detectAny` patterns, and uses the first one that matches.
       "required": true,                // cannot be unticked
       "defaultIncluded": true,         // initial checkbox state for optional components
       "dependsOn": [],                 // ids that must be included if this one is included
-      "paths": ["Packages/Drivers/Display"]  // globs relative to the package root
+      "paths": ["Packages/Drivers/Display"], // globs relative to the package root
+      "manifestFilters": [             // optional: vendor manifest entries to strip when excluded
+        { "file": "Config/InstallManifest.json", "arrayPath": "Packages.Package", "field": "Info.url", "prefix": "Drivers\\Audio" }
+      ]
     }
   ],
   "tweaks": [
@@ -56,6 +61,25 @@ manifest's `detectAny` patterns, and uses the first one that matches.
   a file owns it. Keep component rules non-overlapping and specific ones first.
 - Files that match **no** component are *unmatched*: they are counted in the UI, always
   kept, and never deleted. When unsure, do not add a rule.
+
+## Vendor manifest filters
+
+`manifestFilters` lets an excluded component also remove its own entries from AMD's installer
+JSON files while the package is staged for the build (the selected source folder is never
+modified):
+
+- `file`: relative path of a JSON file inside the package, for example `Config/InstallManifest.json`.
+- `arrayPath`: dot-separated path to the JSON array, for example `Packages.Package`.
+- `field`: dot-separated field of each array element, for example `Info.url`.
+- `prefix`: entries whose field value starts with this text (case-insensitive) are removed.
+  JSON values contain single backslashes, so write `"Drivers\\Audio"` in the manifest file.
+
+Notes:
+
+- Filters only touch staged copies during a build, never the extracted source folder.
+- Missing files, invalid JSON and entries that match nothing are left untouched.
+- Filtering is best-effort: it removes references, but AMD's setup behaviour still has to be
+  verified by installing the built package on a test machine.
 
 ## Validation
 
