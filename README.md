@@ -1,7 +1,7 @@
 # RadeonClean
 
 **Slim AMD Radeon driver packages in a natural, NVCleanstall-style flow.**  
-Pick a driver, turn off what you don't want, choose your tweaks, press **Build installer**, and get one clean self-extracting setup.
+Pick a driver, turn off what you don't want, choose your tweaks, then run AMD Setup directly or create one clean installer file.
 
 > Working title. RadeonClean is an independent, MIT-licensed open-source project and is **not affiliated with, endorsed by, or supported by AMD**. "AMD", "Radeon", "Adrenalin" are trademarks of Advanced Micro Devices, Inc. and are used only to describe compatibility.
 
@@ -9,6 +9,23 @@ Pick a driver, turn off what you don't want, choose your tweaks, press **Build i
 
 The architecture, core pipeline, the four-step wizard shell, the live AMD driver catalog and a first real Adrenalin manifest are in place and tested.
 Next up: validating trimmed installs on real hardware, install monitoring and post-install tweaks.
+
+## Supported drivers and GPUs
+
+| | |
+|---|---|
+| **GPU series** | AMD Radeon **RX 5000, RX 6000, RX 7000 and RX 9000 series** (desktop), plus Radeon integrated graphics on Ryzen processors that use AMD's unified Adrenalin package |
+| **Verified drivers** | AMD Software: Adrenalin Edition **26.11.2** and **26.12.1** (WHQL, combined-installer layout) |
+| **Minimum verified version** | **Adrenalin 26.11.2** (November 2026); newer 26.x releases using the same layout are expected to work |
+| **Listed in the app** | The 30 newest releases published on AMD's driver pages (currently 25.3.1 through 26.12.1, December 2026). Entries older than 26.11.2 are listed by AMD but untested with this manifest |
+| **Not supported** | Legacy branches (Radeon RX 500 / Polaris / Vega / older), AMD Software: Pro Edition, OEM-customized laptop packages, NVIDIA and Intel GPUs |
+| **Safety net** | The package layout is checked before building; a driver that does not match stops with "No manifest matched this package layout" instead of producing a broken installer |
+
+Notes:
+
+- **26.12.1** was installed on a Radeon **RX 7700 XT** using RadeonClean. **26.11.2** was validated against the real extracted package with the automated layout test (components, presets, tweak task XMLs and vendor manifest patching).
+- RadeonClean only trims the installer. Whether a GPU model works is decided by AMD's driver package: if AMD's unified Adrenalin package supports the card, RadeonClean can slim that package. The catalog reads AMD's RX 7600 evergreen pages because AMD ships one combined package for modern Radeon GPUs.
+- GPU-specific catalog pages for legacy cards and Pro Edition packages are on the roadmap. Unmatched local packages can be tried with Browse for drivers on my PC and are rejected safely if their layout differs.
 
 **Working today**
 
@@ -29,7 +46,7 @@ Next up: validating trimmed installs on real hardware, install monitoring and po
   - **Wrong or changed file:** if an existing file is much smaller or larger than the size listed by AMD (for example AMD replaced the file behind the same name), it is downloaded again; a non-executable result is rejected.
   - **Already extracted:** unpacked packages are cached by installer name and byte length in `cache\extract` and reused without unpacking again (the status shows "Using the cached driver package"). A different driver version gets its own download and extract folder, which the end-of-flow cleanup can remove.
 - **Manifest-driven inspection:** `manifests/*.json` describe each package layout: required/optional components, path globs, dependencies, tweaks. Unmatched files are always kept.
-- **Real Adrenalin manifest (`adrenalin-2026`):** maps the combined installer layout, tested with Adrenalin 26.12.1. Installer framework and display driver are required; audio parts, NPU (Ryzen AI), camera/ISP, USB-C, AMD Settings (branding), Visual C++ redistributable, Ryzen Master SDK and the User Experience Program are optional. Every component shows its original package/folder name in parentheses next to the friendly title.
+- **Real Adrenalin manifest (`adrenalin-2026`):** maps the combined installer layout, verified with Adrenalin 26.11.2 and 26.12.1 (see [Supported drivers and GPUs](#supported-drivers-and-gpus)). Installer framework and display driver are required; audio parts, NPU (Ryzen AI), camera/ISP, USB-C, AMD Settings (branding), Visual C++ redistributable, Ryzen Master SDK and the User Experience Program are optional. Every component shows its original package/folder name in parentheses next to the friendly title.
 - **Display driver components (like RadeonSoftwareSlimmer):** inside the display driver folder, **AMD Crash Defender**, **AMD Noise Suppression**, **HD Audio Controller Extension** and **AMD Controller Emulation (AMD Link)** are separate switches, on by default. Turning one off removes that sub-package from the staged display driver; Crash Defender also notes that Windows can still register its service after setup.
 - **Simplified components page:** one-line descriptions, no category badges and no repeated helper text; the only extra hint appears when a group switch is keeping a part off. Disabling a part shows one short message ("Audio Drivers is off, so this part is off too.").
 - **Audio group with master switch:** **Audio Drivers** is a master switch. While it is on, **HDMI / DisplayPort Audio** and **Audio CoProcessor, SoundWire & Streaming** are on by default and can each be turned off (for example when you never use monitor audio). Turning Audio Drivers off forces both off, disables their switches and greys them out until Audio Drivers is turned on again.
