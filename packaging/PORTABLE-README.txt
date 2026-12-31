@@ -1,4 +1,4 @@
-RadeonClean v0.1.2 (portable, Windows 10/11 x64)
+RadeonClean v0.1.3 (portable, Windows 10/11 x64)
 =================================================
 
 RadeonClean trims AMD Radeon driver packages: pick a driver, switch off what you do not need,
@@ -14,9 +14,10 @@ First run
 - Windows SmartScreen may warn because RadeonClean.exe is not code-signed yet. Click
   "More info" and then "Run anyway".
 - RadeonClean keeps its downloaded installers, unpacked drivers and staging files in the
-  "cache" folder inside this same folder (created on first launch). The Build step offers
-  cleanup: created installer files can be cleaned automatically; after a direct run click
-  "Clean up now" once AMD Setup has finished.
+  "cache" folder inside this same RadeonClean folder (created on first launch). Created
+  installer files go to the "output" folder inside this same folder by default
+  (output\RadeonClean_AMD_Setup.exe). The Build step offers cleanup: created installer files
+  are never deleted; after a direct run click "Clean up now" once AMD Setup has finished.
 - If you already have graphics drivers installed, uninstall them first with DDU (Display
   Driver Uninstaller) in Safe Mode. The Driver step has a button for the official DDU page
   (wagnardsoft.com) and a link to AMD's official download page (amd.com).
@@ -63,11 +64,20 @@ Using RadeonClean
    installer. All start On; "Safe to turn off" marks the ones without side effects.
 4. Build & install:
    - "Run installer when ready (fast)" (default) skips 7-Zip repacking: the trimmed files
-     are copied to cache\stage and AMD Setup starts directly. Clean up afterwards with
-     "Clean up now".
-   - "Create installer file (.exe, slow)" packs the trimmed files into one setup file; a
-     "Create & show in folder" button also opens Explorer with the file selected. At the end
-     you can run it or just keep it, with the cleanup switch on by default.
+     are copied to cache\stage\run-* and AMD Setup starts directly from Setup.exe. The Build
+     plan shows this extracted installer folder when fast mode is selected. "Build & show in
+     folder" stages the same folder and opens it without starting AMD Setup. Clean up
+     afterwards with "Clean up now".
+   - "Create installer file (.exe, slow)" packs the trimmed files into one RadeonClean
+     self-extracting .exe at output\RadeonClean_AMD_Setup.exe inside this folder. The .exe
+     is a RadeonClean 7-Zip wrapper (with the RadeonClean icon, not an AMD logo): when run,
+     it unpacks the trimmed package and starts AMD's official Setup.exe. "Create & show in
+     folder" builds it and opens Explorer with the file selected. At the end you can run it
+     or just keep it, with the cleanup switch on by default.
+   - After a result exists, the secondary button changes to "Show in folder" and only opens
+     the existing staging folder or created .exe without rebuilding.
+   - If this RadeonClean folder is read-only (for example under Program Files), the cache and
+     output folders fall back to %LOCALAPPDATA%\RadeonClean.
 
 
 Notes

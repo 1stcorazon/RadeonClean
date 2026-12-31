@@ -16,3 +16,9 @@ It downloads and places two unmodified files here:
 Both files are redistributed unmodified. If you build a release, keep them alongside the app
 (`third_party\7zip\`) and include 7-Zip's license text (<https://www.7-zip.org/license.txt>).
 RadeonClean invokes them only as separate executables and never links against 7-Zip code.
+
+When RadeonClean creates a self-extracting installer, it works on a temporary copy of
+`7zSD.sfx` whose icon resources are replaced with RadeonClean's own Open Bowl RC icon (via the
+Windows resource update APIs, `SfxIconBrander`); the `7zSD.sfx` file in this folder is never
+modified. The created `.exe` is a RadeonClean wrapper around AMD's official Setup files, not an
+AMD-signed installer, and intentionally carries no AMD logo.

@@ -71,17 +71,29 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _sevenZipRunner = new SevenZipRunner();
         _installerBuilder = new InstallerBuilder(_sevenZipRunner);
 
-        // Portable first: downloads, extracted drivers and staging live in "cache" next to
-        // RadeonClean.exe. Only fall back to %LOCALAPPDATA%\RadeonClean if the program folder
-        // cannot be written to.
-        _cacheRoot = CacheLocations.Resolve(
-            AppContext.BaseDirectory,
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadeonClean"));
+        // Portable first: downloads, extracted drivers, staging and created installer files all
+        // stay inside the RadeonClean folder ("cache" and "output" next to RadeonClean.exe).
+        // Only fall back to %LOCALAPPDATA%\RadeonClean if the program folder cannot be written to.
+        var fallbackRoot = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RadeonClean");
+        _cacheRoot = CacheLocations.Resolve(AppContext.BaseDirectory, fallbackRoot);
+        var outputDirectory = CacheLocations.ResolveOutputDirectory(AppContext.BaseDirectory, _cacheRoot, fallbackRoot);
+        try
+        {
+            Directory.CreateDirectory(outputDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
 
         DriverStep = new DriverStepViewModel(gpuDetector, catalog);
         ComponentsStep = new ComponentsStepViewModel();
         TweaksStep = new TweaksStepViewModel();
-        BuildStep = new BuildStepViewModel { OutputPath = DefaultOutputPath() };
+        BuildStep = new BuildStepViewModel
+        {
+            OutputPath = Path.Combine(outputDirectory, "RadeonClean_AMD_Setup.exe"),
+            StagingRootPath = Path.Combine(_cacheRoot, "stage"),
+        };
         Steps =
         [
             new StepIndicator("arrow_download", "Driver") { IsCurrent = true },
@@ -231,12 +243,36 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnBuildStepPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(BuildStepViewModel.OutputPath) or nameof(BuildStepViewModel.IsRunMode) or nameof(BuildStepViewModel.IsSaveMode))
+        if (e.PropertyName is nameof(BuildStepViewModel.IsRunMode) or nameof(BuildStepViewModel.IsSaveMode))
         {
+            ResetResultForModeChange();
             OnPropertyChanged(nameof(BuildButtonText));
         }
 
         NotifyCommandStates();
+    }
+
+    /// <summary>
+    /// Switching between fast staging and slow installer-file mode makes an existing build
+    /// result stale, so clear it and start that mode fresh.
+    /// </summary>
+    private void ResetResultForModeChange()
+    {
+        if (!BuildStep.HasResult && string.IsNullOrWhiteSpace(BuildStep.LastOutputPath) && !BuildStep.PromptVisible)
+        {
+            return;
+        }
+
+        _lastBuiltOutput = null;
+        BuildStep.HasResult = false;
+        BuildStep.ResultTitle = string.Empty;
+        BuildStep.ResultDetails = string.Empty;
+        BuildStep.ResultSha256 = string.Empty;
+        BuildStep.PromptVisible = false;
+        BuildStep.OutcomeText = string.Empty;
+        BuildStep.LastOutputPath = null;
+        RefreshCleanupInfo();
+        BuildStep.CleanupVisible = BuildStep.CanCleanup;
     }
 
     private void NotifyCommandStates()
@@ -301,11 +337,25 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanBuild))]
     private Task BuildAsync() => BuildCoreAsync(showOutputFolder: false);
 
-    /// <summary>Create mode only: creates the installer file and opens Explorer with it selected.</summary>
+    /// <summary>
+    /// Slow mode: creates the installer file and opens Explorer with it selected. Fast mode:
+    /// stages the trimmed package and opens the staging folder without launching Setup. Once a
+    /// result exists, either mode just opens the existing result in Explorer without rebuilding.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanBuildAndShow))]
-    private Task BuildAndShowAsync() => BuildCoreAsync(showOutputFolder: true);
+    private Task BuildAndShowAsync()
+    {
+        if (!IsBusy && BuildStep.HasExistingOutput)
+        {
+            BuildStep.OpenOutputFolderCommand.Execute(null);
+            return Task.CompletedTask;
+        }
 
-    private bool CanBuildAndShow() => CanBuild() && BuildStep.IsSaveMode;
+        return BuildCoreAsync(showOutputFolder: true);
+    }
+
+    private bool CanBuildAndShow() =>
+        CurrentStep == 3 && !IsBusy && (BuildStep.HasExistingOutput || CanBuild());
 
     private async Task BuildCoreAsync(bool showOutputFolder)
     {
@@ -317,6 +367,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ErrorMessage = null;
         RefreshPendingRebootWarning();
         IsBusyProgressVisible = false;
+        _lastBuiltOutput = null;
         BuildStep.HasResult = false;
         BuildStep.PromptVisible = false;
         BuildStep.CleanupVisible = false;
@@ -338,7 +389,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             if (BuildStep.IsRunMode)
             {
-                await BuildAndRunDirectAsync(CurrentSelection(), progress);
+                await BuildAndStageDirectAsync(CurrentSelection(), launchSetup: !showOutputFolder, progress);
             }
             else
             {
@@ -362,6 +413,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                             RunProgram = "Setup.exe",
                             ExtractTitle = "Extracting AMD driver package",
                         },
+                        // Brand the SFX wrapper with RadeonClean's own icon (never AMD's logo).
+                        SfxIconBytes = SfxIconBrander.RadeonCleanIcon,
                         // Fast compression: the driver payload is already compressed, so a high
                         // level costs a lot of CPU time and RAM for very little size gain.
                         CompressionLevel = 1,
@@ -402,10 +455,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private async Task BuildAndRunDirectAsync(ComponentSelection selection, IProgress<BuildProgress> progress)
+    private async Task BuildAndStageDirectAsync(
+        ComponentSelection selection,
+        bool launchSetup,
+        IProgress<BuildProgress> progress)
     {
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-        var stagingDirectory = Path.Combine(_cacheRoot, "stage", "run-" + stamp);
+        var stageRoot = Path.Combine(_cacheRoot, "stage");
+        var stagingDirectory = Path.Combine(stageRoot, "run-" + stamp);
+        for (var suffix = 2; Directory.Exists(stagingDirectory); suffix++)
+        {
+            stagingDirectory = Path.Combine(stageRoot, $"run-{stamp}-{suffix}");
+        }
+
         var preparation = await _installerBuilder.PrepareDirectRunAsync(
             new DirectRunRequest
             {
@@ -417,28 +479,45 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             progress,
             _lifetime.Token);
 
-        BuildStep.ProgressFraction = 100;
-        BuildStep.ProgressMessage = "Launching AMD Setup…";
-        Process.Start(new ProcessStartInfo(preparation.SetupExecutablePath)
-        {
-            UseShellExecute = true,
-            WorkingDirectory = preparation.StagingDirectory,
-        });
-
         // Keep the staging folder until the user cleans up. AMD Setup is a chain of processes
         // (bootstrap Setup.exe, elevated AMDSoftwareInstaller.exe, helpers) and the bootstrap can
         // exit before the installation is done, so cleanup never runs automatically behind it.
+        // The same guard applies when the user runs Setup.exe manually after "Build & show in folder".
         _pendingStageDirectories.Add(preparation.StagingDirectory);
-
-        BuildStep.HasResult = true;
-        BuildStep.ResultTitle = "AMD Setup launched";
-        BuildStep.ResultDetails = $"Running directly from the trimmed staging folder (no repack, nothing compressed):{Environment.NewLine}{preparation.StagingDirectory}";
         BuildStep.ResultSha256 = string.Empty;
         BuildStep.PromptVisible = false;
         BuildStep.CleanupVisible = true;
-        RefreshCleanupInfo();
-        BuildStep.OutcomeText = "AMD Setup is starting from the trimmed staging folder. When the installation has finished, click 'Clean up now' below to remove the temporary files.";
         Steps[3].IsDone = true;
+
+        if (launchSetup)
+        {
+            BuildStep.ProgressFraction = 100;
+            BuildStep.ProgressMessage = "Launching AMD Setup…";
+            Process.Start(new ProcessStartInfo(preparation.SetupExecutablePath)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = preparation.StagingDirectory,
+            });
+
+            BuildStep.LastOutputPath = preparation.StagingDirectory;
+            BuildStep.HasResult = true;
+            BuildStep.ResultTitle = "AMD Setup launched";
+            BuildStep.ResultDetails = $"Running directly from the trimmed staging folder (no repack, no .exe created):{Environment.NewLine}{preparation.StagingDirectory}";
+            RefreshCleanupInfo();
+            BuildStep.OutcomeText = "AMD Setup is starting from the trimmed staging folder. When the installation has finished, click 'Clean up now' below to remove the temporary files. 'Show in folder' opens this staging folder at any time.";
+        }
+        else
+        {
+            BuildStep.ProgressFraction = 100;
+            BuildStep.ProgressMessage = "Ready to run";
+            BuildStep.LastOutputPath = preparation.StagingDirectory;
+            BuildStep.HasResult = true;
+            BuildStep.ResultTitle = "Trimmed installer staged";
+            BuildStep.ResultDetails = $"The trimmed installer folder is ready (no repack, no .exe created):{Environment.NewLine}{preparation.StagingDirectory}";
+            RefreshCleanupInfo();
+            BuildStep.OutcomeText = "AMD Setup was not started automatically in 'Build & show in folder'. The folder is open in Explorer: run Setup.exe there when you are ready, then click 'Clean up now' after the installation finishes.";
+            BuildStep.OpenOutputFolderCommand.Execute(null);
+        }
     }
 
     [RelayCommand]
@@ -983,15 +1062,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         var subdirectories = Directory.GetDirectories(directory);
         return subdirectories.Length == 1 ? subdirectories[0] : directory;
-    }
-
-    private static string DefaultOutputPath()
-    {
-        var downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-        var baseDirectory = Directory.Exists(downloads)
-            ? downloads
-            : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        return Path.Combine(baseDirectory, "RadeonClean_AMD_Setup.exe");
     }
 
     public void Dispose()

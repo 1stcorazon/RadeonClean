@@ -110,4 +110,44 @@ public class SevenZipIntegrationTests
         Assert.Single(result.Plan.EnabledTweaks);
         Assert.Equal(await RadeonClean.Core.Util.Hashing.ComputeSha256Async(output), result.OutputSha256);
     }
+
+    [Fact]
+    public async Task RealPipelineBrandsSelfExtractingInstallerIcon()
+    {
+        var options = FindTools();
+        if (options is null)
+        {
+            return;
+        }
+
+        using var temp = new TempDir();
+        using var package = CreateExamplePackage();
+        var manifest = await ManifestLoader.LoadFromFileAsync(Path.Combine(RepoRoot(), "manifests", "example-layout.json"));
+        var builder = new InstallerBuilder(new SevenZipRunner());
+        var output = temp.Combine(@"out\RadeonClean_branded_Setup.exe");
+
+        await builder.BuildAsync(new BuildRequest
+        {
+            Manifest = manifest,
+            SourceDirectory = package.Path,
+            OutputExePath = output,
+            SevenZip = options,
+            Selection = new ComponentSelection
+            {
+                ExcludedComponentIds = new HashSet<string>(["telemetry"]),
+            },
+            Sfx = new SfxConfig { Title = "RadeonClean branding test" },
+            SfxIconBytes = SfxIconBrander.RadeonCleanIcon,
+            CompressionLevel = 1,
+            WorkingDirectoryRoot = temp.Combine("work"),
+        });
+
+        var bytes = await File.ReadAllBytesAsync(output);
+        var originalSfx = await File.ReadAllBytesAsync(options.SfxModulePath);
+        Assert.True(bytes.Length > originalSfx.Length);
+        Assert.Equal("MZ"u8.ToArray(), bytes[..2]);
+        // The output starts with the branded copy of 7zSD.sfx, not the unbranded module.
+        Assert.False(bytes.AsSpan(0, originalSfx.Length).SequenceEqual(originalSfx));
+        Assert.Equal(originalSfx, await File.ReadAllBytesAsync(options.SfxModulePath));
+    }
 }

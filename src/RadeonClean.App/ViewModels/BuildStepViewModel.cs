@@ -15,6 +15,10 @@ public sealed partial class BuildStepViewModel : ObservableObject
     [ObservableProperty]
     private string _outputPath = string.Empty;
 
+    /// <summary>Folder where fast-mode staging folders (run-*) are created inside the RadeonClean cache.</summary>
+    [ObservableProperty]
+    private string _stagingRootPath = string.Empty;
+
     [ObservableProperty]
     private string _planSummary = "Choose a driver package first.";
 
@@ -94,12 +98,42 @@ public sealed partial class BuildStepViewModel : ObservableObject
 
     partial void OnOutcomeTextChanged(string value) => OnPropertyChanged(nameof(HasOutcome));
 
+    /// <summary>True when LastOutputPath points at an existing created installer or staged folder.</summary>
+    public bool HasExistingOutput =>
+        !string.IsNullOrWhiteSpace(LastOutputPath)
+        && (File.Exists(LastOutputPath) || Directory.Exists(LastOutputPath));
+
+    /// <summary>
+    /// Before a build this names the build-and-show action for the selected mode; after a build
+    /// it turns into "Show in folder" and opens the existing result without rebuilding.
+    /// </summary>
+    public string BuildAndShowButtonText
+    {
+        get
+        {
+            if (HasExistingOutput)
+            {
+                return "Show in folder";
+            }
+
+            return IsRunMode ? "Build & show in folder" : "Create & show in folder";
+        }
+    }
+
+    partial void OnLastOutputPathChanged(string? value)
+    {
+        OnPropertyChanged(nameof(HasExistingOutput));
+        OnPropertyChanged(nameof(BuildAndShowButtonText));
+    }
+
     partial void OnIsSaveModeChanged(bool value)
     {
         if (value)
         {
             IsRunMode = false;
         }
+
+        OnPropertyChanged(nameof(BuildAndShowButtonText));
     }
 
     partial void OnIsRunModeChanged(bool value)
@@ -108,6 +142,8 @@ public sealed partial class BuildStepViewModel : ObservableObject
         {
             IsSaveMode = false;
         }
+
+        OnPropertyChanged(nameof(BuildAndShowButtonText));
     }
 
     [RelayCommand]
@@ -135,10 +171,16 @@ public sealed partial class BuildStepViewModel : ObservableObject
     [RelayCommand]
     private void OpenOutputFolder()
     {
-        var path = !string.IsNullOrWhiteSpace(LastOutputPath) ? LastOutputPath! : OutputPath;
+        var lastExists = !string.IsNullOrWhiteSpace(LastOutputPath)
+            && (File.Exists(LastOutputPath) || Directory.Exists(LastOutputPath));
+        var path = lastExists ? LastOutputPath! : OutputPath;
         try
         {
-            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+            }
+            else if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
             {
                 Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
             }

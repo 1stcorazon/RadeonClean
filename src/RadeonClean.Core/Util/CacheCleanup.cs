@@ -9,9 +9,9 @@ public sealed record CleanupResult(long BytesFreed, int FilesDeleted, int ItemsS
 /// <summary>
 /// Measures and deletes RadeonClean's temporary files in the cache root chosen by
 /// <see cref="CacheLocations"/> (portable "cache" folder next to the program, or the
-/// %LOCALAPPDATA%\RadeonClean fallback): downloads, extract and stage. The user's created
-/// installer files live elsewhere and are never touched. A staging folder that is still in use
-/// by AMD Setup can be preserved.
+/// %LOCALAPPDATA%\RadeonClean fallback): downloads, extract and stage. Created installer files
+/// live in the sibling "output" folder and are never touched. A staging folder that is still in
+/// use by AMD Setup can be preserved.
 /// </summary>
 public static class CacheCleanup
 {

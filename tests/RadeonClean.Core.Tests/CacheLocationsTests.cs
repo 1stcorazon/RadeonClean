@@ -28,4 +28,29 @@ public class CacheLocationsTests
 
         Assert.Equal(fallback, root);
     }
+
+    [Fact]
+    public void PutsOutputFolderNextToTheProgramInPortableMode()
+    {
+        using var temp = new TempDir();
+        var fallback = temp.Combine("fallback");
+        var cache = CacheLocations.Resolve(temp.Path, fallback);
+
+        var output = CacheLocations.ResolveOutputDirectory(temp.Path, cache, fallback);
+
+        Assert.Equal(Path.Combine(Path.GetFullPath(temp.Path), CacheLocations.OutputFolderName), output);
+    }
+
+    [Fact]
+    public void PutsOutputFolderInTheFallbackRootWhenTheProgramFolderIsReadOnly()
+    {
+        using var temp = new TempDir();
+        var notAFolder = temp.Write("RadeonClean.exe", "not a folder");
+        var fallback = temp.Combine("fallback");
+        var cache = CacheLocations.Resolve(notAFolder, fallback);
+
+        var output = CacheLocations.ResolveOutputDirectory(notAFolder, cache, fallback);
+
+        Assert.Equal(Path.Combine(Path.GetFullPath(fallback), CacheLocations.OutputFolderName), output);
+    }
 }

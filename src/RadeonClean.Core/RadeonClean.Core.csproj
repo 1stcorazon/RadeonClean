@@ -6,5 +6,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- RadeonClean's own icon, used on the self-extracting installer wrapper's resources. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\RadeonClean.App\Assets\RadeonClean.ico" Link="Assets\RadeonClean.ico"
+                      LogicalName="RadeonClean.Core.Assets.RadeonClean.ico" />
+  </ItemGroup>
+
 </Project>
 

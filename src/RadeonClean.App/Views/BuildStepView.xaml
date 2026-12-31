@@ -32,16 +32,28 @@
                         </ItemsControl>
                     </Border>
 
-                    <!-- Output file -->
-                    <TextBlock Text="Installer file path (used when creating an installer file)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,14,0,4" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox Grid.Column="0" Style="{StaticResource InputBox}" Text="{Binding OutputPath, UpdateSourceTrigger=PropertyChanged}" />
-                        <Button Grid.Column="1" Content="Browse…" Style="{StaticResource SecondaryButton}" Command="{Binding BrowseOutputCommand}" Margin="8,0,0,0" />
-                    </Grid>
+                    <!-- Destination for the selected mode: fast stages an extracted installer folder -->
+                    <StackPanel Margin="0,14,0,0" Visibility="{Binding IsRunMode, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Extracted installer folder (fast mode, no .exe created)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                        <TextBox Style="{StaticResource InputBox}" Text="{Binding StagingRootPath, Mode=OneWay}" IsReadOnly="True" />
+                        <TextBlock Text="Each build copies only the kept files into a new run-YYYYMMDD-HHMMSS folder inside this staging folder, then AMD Setup starts directly from Setup.exe. 'Build &amp; show in folder' stages the same folder without launching AMD Setup."
+                                   Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,5,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <!-- Destination for slow mode: the self-extracting installer file lives in the RadeonClean folder -->
+                    <StackPanel Margin="0,14,0,0" Visibility="{Binding IsSaveMode, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Installer file path (slow mode, self-extracting .exe)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Style="{StaticResource InputBox}" Text="{Binding OutputPath, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="1" Content="Browse…" Style="{StaticResource SecondaryButton}" Command="{Binding BrowseOutputCommand}" Margin="8,0,0,0" />
+                        </Grid>
+                        <TextBlock Text="Built by RadeonClean with 7-Zip. The .exe unpacks the trimmed package and starts AMD's official Setup.exe; the outer .exe carries the RadeonClean icon, not AMD's logo."
+                                   Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" Margin="0,5,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
@@ -72,13 +84,13 @@
                                         <TextBlock Text="Default" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
                                     </Border>
                                 </WrapPanel>
-                                <TextBlock Text="Skips 7-Zip repacking: copies the kept files to a staging folder and starts AMD Setup from it right away." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                <TextBlock Text="Skips 7-Zip repacking: copies the kept files to a staging folder and starts AMD Setup from it right away. 'Build &amp; show in folder' stages it without launching." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
                             </StackPanel>
                         </RadioButton>
                         <RadioButton Style="{StaticResource OptionCardRadio}" GroupName="BuildMode" IsChecked="{Binding IsSaveMode, Mode=TwoWay}" Margin="5,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="Create installer file (.exe, slow)" FontWeight="SemiBold" FontSize="12.5" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
-                                <TextBlock Text="Repacks the kept files with 7-Zip compression into one self-extracting .exe. Slower than running directly, but afterwards you can run it or keep the file." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                <TextBlock Text="Repacks the kept files with 7-Zip compression into one RadeonClean self-extracting .exe. When run, it unpacks the trimmed package and starts AMD's official Setup.exe. Slower than running directly, but afterwards you can run it or keep the file." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
                             </StackPanel>
                         </RadioButton>
                     </UniformGrid>
@@ -91,9 +103,9 @@
                     <StackPanel Orientation="Horizontal">
                         <Button Content="{Binding DataContext.BuildButtonText, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Style="{StaticResource PrimaryButton}"
                                 Command="{Binding DataContext.BuildCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" />
-                        <Button Content="Create &amp; show in folder" Style="{StaticResource SecondaryButton}"
+                        <Button Content="{Binding BuildAndShowButtonText}" Style="{StaticResource SecondaryButton}"
                                 Command="{Binding DataContext.BuildAndShowCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Margin="8,0,0,0"
-                                Visibility="{Binding IsSaveMode, Converter={StaticResource BoolToVisibility}}" />
+                                ToolTip="Stages or creates the result and opens it in Explorer. After a build this only opens the existing folder and does not rebuild." />
                         <TextBlock Text="{Binding ProgressMessage}" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <ProgressBar Height="8" Margin="0,14,0,0" Minimum="0" Maximum="100" Value="{Binding ProgressFraction}"
@@ -165,7 +177,7 @@
 
             <Border Style="{StaticResource InfoBanner}" Margin="0,12,0,0">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InfoTextBrush}" FontSize="12"
-                           Text="Run installer when ready stages the trimmed files in the cache folder next to RadeonClean.exe (cache\stage) and starts AMD Setup from there without 7-Zip compression. Created installer files use fast 7-Zip compression (level 1)." />
+                           Text="Fast mode stages the trimmed files in cache\stage\run-* inside the RadeonClean folder and starts AMD Setup from there without 7-Zip compression. Slow mode creates a RadeonClean self-extracting .exe in the output folder inside RadeonClean (fast 7-Zip compression, level 1); the .exe shows the RadeonClean icon and unpacks the trimmed package to run AMD's official Setup.exe." />
             </Border>
         </StackPanel>
     </ScrollViewer>

@@ -25,6 +25,13 @@ public sealed record BuildRequest
     public required SevenZipOptions SevenZip { get; init; }
     public ComponentSelection Selection { get; init; } = ComponentSelection.Empty;
     public SfxConfig Sfx { get; init; } = new();
+
+    /// <summary>
+    /// Optional .ico file bytes used to replace the SFX wrapper's icon resources with the app's
+    /// own icon (RadeonClean's Open Bowl RC logo). The bundled 7zSD.sfx stays unmodified.
+    /// </summary>
+    public byte[]? SfxIconBytes { get; init; }
+
     public int CompressionLevel { get; init; } = 5;
 
     /// <summary>Overrides the temp root (tests / custom scratch location).</summary>
@@ -109,8 +116,20 @@ public sealed class InstallerBuilder(SevenZipRunner sevenZip)
 
             progress?.Report(new BuildProgress(BuildStage.Packaging, 0, "Writing self-extracting installer"));
             var outputPath = Path.GetFullPath(request.OutputExePath);
+            var sfxModulePath = request.SevenZip.SfxModulePath;
+            if (request.SfxIconBytes is { Length: > 0 } iconBytes)
+            {
+                // Brand a temporary copy of the SFX module so the output exe carries the
+                // RadeonClean icon; fall back to the original module if branding is unavailable.
+                var brandedModulePath = Path.Combine(workRoot, "7zSD-branded.sfx");
+                if (SfxIconBrander.TryCreateBrandedModule(sfxModulePath, brandedModulePath, iconBytes, cancellationToken))
+                {
+                    sfxModulePath = brandedModulePath;
+                }
+            }
+
             await SfxPackageWriter.WriteAsync(
-                request.SevenZip.SfxModulePath, archivePath, outputPath, request.Sfx, cancellationToken)
+                sfxModulePath, archivePath, outputPath, request.Sfx, cancellationToken)
                 .ConfigureAwait(false);
 
             var outputInfo = new FileInfo(outputPath);

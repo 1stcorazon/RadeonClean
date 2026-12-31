@@ -84,6 +84,7 @@ jobs:
             if (-not (Test-Path $file)) { throw "Missing release file: $file" }
           }
           if (Test-Path 'artifacts/publish/cache') { throw 'The cache folder must not be shipped in the release zip.' }
+          if (Test-Path 'artifacts/publish/output') { throw 'The output folder must not be shipped in the release zip.' }
 
       - name: Zip release folder
         shell: pwsh
